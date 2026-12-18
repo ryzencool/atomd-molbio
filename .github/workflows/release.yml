@@ -20,7 +20,7 @@ env:
   NSH_VERSION: v0.10.0
   # atomd's own build tool, which builds the components part (the code that
   # draws in atomd's engine). Pinned by version and digest, as the plugin
-  # registry pins it.
+  # registry pins it, and downloaded from the same public mirror.
   ATOMD_BUILD_VERSION: 0.2.0
   ATOMD_BUILD_SHA256: 0610aefbfc4460f81d7cbf709ffa8308663f244baebd545fcd4a3cc8311f7b13
   # The app a components part is an extension of.
@@ -57,7 +57,7 @@ jobs:
         run: |
           file="atomd-build-${ATOMD_BUILD_VERSION}-linux-x86_64.zip"
           curl -fsSL -o "$RUNNER_TEMP/$file" \
-            "https://github.com/ryzencool/atomd/releases/download/atomd-build-v${ATOMD_BUILD_VERSION}/$file"
+            "https://qns3.chatgo.pro/atomd/build-tool/${ATOMD_BUILD_VERSION}/$file"
           echo "$ATOMD_BUILD_SHA256  $RUNNER_TEMP/$file" | sha256sum -c -
           unzip -q -d "$RUNNER_TEMP/atomd-build" "$RUNNER_TEMP/$file"
           tool=$(find "$RUNNER_TEMP/atomd-build" -type f -name atomd-build | head -1)
