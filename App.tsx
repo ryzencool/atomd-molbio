@@ -3,14 +3,15 @@
 // components part (`components.tsx`).
 import "./atomd/assets";
 import {
-  createFile, eachFile, notify, onCommand, onVaultChanged, openFile, pick, prompt, readFile,
-  serve, t, writeFile,
+  confirm, createFile, eachFile, notify, onCommand, onVaultChanged, openFile, pick, prompt,
+  readFile, serve, t, writeFile,
 } from "atomd";
 import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
 import { parseGenBank, writeGenBank } from "./src/genbank";
-import { freeName, plasmidNote } from "./src/note";
+import { annotate, newFeatures } from "./src/library";
+import { addFeatures, freeName, plasmidNote } from "./src/note";
 import { parsePlasmid, type Plasmid } from "./src/plasmid";
-import { plasmidBlocks } from "./src/sequence-block";
+import { plasmidBlocks, plasmidBlockSpans, replaceBlock } from "./src/sequence-block";
 
 const SEQUENCE_EXTS = ["gb", "gbk", "genbank", "ape", "fa", "fasta", "fna", "fsa", "seq", "txt"];
 const FOLDER = "Plasmids";
@@ -93,6 +94,39 @@ async function importFromText(): Promise<void> {
   await saveImported(read);
 }
 
+/** Looks the note's plasmid up in the feature library and writes what it
+ * finds into the block, once the user has seen the list. */
+async function annotateNote(path: string | null): Promise<number> {
+  if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return 0; }
+  const file = await readFile(path) as { text?: string };
+  const text = file.text ?? "";
+  const spans = plasmidBlockSpans(text);
+  let added = 0;
+  let out = text;
+  // Later blocks first, so writing one doesn't move the next one's lines.
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const span = plasmidBlockSpans(out)[i];
+    const parsed = parsePlasmid(span.body);
+    if (!parsed.ok || !parsed.plasmid.sequence) continue;
+    const p = parsed.plasmid;
+    const fresh = newFeatures(annotate(p.sequence!, p.topology), p.features, p.length);
+    if (!fresh.length) continue;
+    const list = fresh.slice(0, 12).map((f) => `${f.name} ${f.start.toLocaleString("en-US")}\u2013${f.end.toLocaleString("en-US")}`);
+    if (fresh.length > list.length) list.push(t("annotate.more", { count: fresh.length - list.length }));
+    const ok = await confirm(t("annotate.title", { name: p.name, count: fresh.length }), {
+      message: list.join("\n"),
+      confirmLabel: t("annotate.confirm"),
+    });
+    if (!ok) continue;
+    out = replaceBlock(out, span, addFeatures(span.body, fresh.map(({ partial: _partial, ...f }) => f)));
+    added += fresh.length;
+  }
+  if (!added) { notify(t("annotate.nothing")); return 0; }
+  await writeFile(path, { text: out });
+  notify(t("annotate.added", { count: added }));
+  return added;
+}
+
 /** The plasmid of the note at `path`: its only one, or the one picked. */
 async function plasmidOf(path: string | null): Promise<Plasmid | null> {
   if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return null; }
@@ -159,6 +193,8 @@ export const api = serve({
     return { plasmids: ok, error: !ok.length && bad && !bad.ok ? bad.errors[0] : undefined };
   },
   open: (path: string) => openFile(path),
+  /** The workbench's Annotate button; how many features were written. */
+  annotate: (path: string) => annotateNote(path),
 });
 
 // The workbench reads again when a note changes.
@@ -171,6 +207,7 @@ onCommand((id, context) => {
       case "import-text": return importFromText();
       case "export-genbank": return exportAs("genbank", context.path);
       case "export-fasta": return exportAs("fasta", context.path);
+      case "annotate": { await annotateNote(context.path); return; }
       case "workbench": return;
     }
   };

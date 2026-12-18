@@ -40,6 +40,11 @@
         "title": "%cmd.importText%"
       },
       {
+        "id": "annotate",
+        "title": "%cmd.annotate%",
+        "when": "noteOpen"
+      },
+      {
         "id": "export-genbank",
         "title": "%cmd.exportGenBank%",
         "when": "noteOpen"

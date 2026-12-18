@@ -63,5 +63,16 @@
   "digest.pick": "Pick an enzyme to cut with",
   "digest.noCutters": "None of the common enzymes cut this plasmid",
   "digest.blunt": "blunt",
-  "digest.end": "end"
+  "digest.end": "end",
+  "cmd.annotate": "Auto-annotate from the feature library",
+  "annotate.title": "Add %{count} features to %{name}?",
+  "annotate.confirm": "Add them",
+  "annotate.more": "and %{count} more",
+  "annotate.nothing": "Nothing new to annotate",
+  "annotate.added": "Added %{count} features",
+  "workbench.annotate": "Annotate",
+  "annotate.title.one": "Add 1 feature to %{name}?",
+  "annotate.added.one": "Added 1 feature",
+  "annotate.more.one": "and 1 more",
+  "digest.cut.one": "1 fragment"
 }

@@ -63,5 +63,12 @@
   "digest.pick": "選一種酶來切",
   "digest.noCutters": "常用酶都切不開這個質體",
   "digest.blunt": "平末端",
-  "digest.end": "末端"
+  "digest.end": "末端",
+  "cmd.annotate": "用特徵庫自動標註",
+  "annotate.title": "給 %{name} 加 %{count} 個特徵？",
+  "annotate.confirm": "加上",
+  "annotate.more": "還有 %{count} 個",
+  "annotate.nothing": "沒有可加的新特徵",
+  "annotate.added": "加了 %{count} 個特徵",
+  "workbench.annotate": "標註"
 }

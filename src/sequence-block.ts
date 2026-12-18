@@ -103,7 +103,15 @@ export function parseSequenceOptions(source: string): { ok: true; options: Seque
 
 /** The ```plasmid blocks' bodies in a note's text. */
 export function plasmidBlocks(text: string): string[] {
-  const out: string[] = [];
+  return plasmidBlockSpans(text).map((b) => b.body);
+}
+
+/** A ```plasmid block: its body, and the lines the body spans, so a block
+ * can be written back where it was. `to` is the line after the body. */
+export type BlockSpan = { body: string; indent: string; from: number; to: number };
+
+export function plasmidBlockSpans(text: string): BlockSpan[] {
+  const out: BlockSpan[] = [];
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const m = /^(\s*)(`{3,}|~{3,})\s*plasmid\s*$/.exec(lines[i]);
@@ -116,10 +124,18 @@ export function plasmidBlocks(text: string): string[] {
       if (t.startsWith(fence[0].repeat(fence.length)) && t.replace(new RegExp(`^\\${fence[0]}+`), "") === "") break;
       body.push(lines[j].slice(Math.min(m[1].length, lines[j].length - lines[j].trimStart().length)));
     }
-    out.push(body.join("\n"));
+    out.push({ body: body.join("\n"), indent: m[1], from: i + 1, to: j });
     i = j;
   }
   return out;
+}
+
+/** The note's text with the block starting at `from` replaced by `body`. */
+export function replaceBlock(text: string, span: BlockSpan, body: string): string {
+  const lines = text.split(/\r?\n/);
+  const written = body.split("\n").map((l) => (l ? span.indent + l : l));
+  lines.splice(span.from, span.to - span.from, ...written);
+  return lines.join("\n");
 }
 
 /** The plasmid in `text` called `name`, else its only one; why not, when none fits. */

@@ -34,6 +34,11 @@ features:
 ```
 ````
 
+- **Auto-annotate** looks a plasmid's bases up in a library of 69 common
+  parts (promoters, resistance genes, origins, tags, primers) and writes
+  what it finds into the block — exact matches only, on either strand,
+  and never twice. The workbench has it on a button.
+
 Commands: **Import a sequence file…** reads a GenBank or FASTA file in
 the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as

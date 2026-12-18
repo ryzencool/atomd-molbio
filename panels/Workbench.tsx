@@ -295,6 +295,12 @@ function Middle(props: { plasmid: Plasmid }) {
           onPress={() => tab.set("digest")}
           testID="tab-digest"
         />
+        <Button
+          variant="ghost"
+          label={t("workbench.annotate")}
+          onPress={() => { const c = current(); if (c) void bg.annotate(c); }}
+          testID="annotate"
+        />
         <Button variant="ghost" label={t("workbench.openNote")} onPress={() => { const c = current(); if (c) void bg.open(c); }} testID="open-note" />
       </Row>
       {() => {

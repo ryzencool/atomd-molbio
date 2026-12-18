@@ -39,6 +39,25 @@ export function plasmidBlockBody(p: Plasmid): string {
   return lines.join("\n");
 }
 
+/** A block's text with `extra` features written at the end of its
+ * `features:` list. The lines already there are left exactly as they were,
+ * so anything the block carries that MolBio doesn't read survives. */
+export function addFeatures(body: string, extra: readonly Feature[]): string {
+  if (!extra.length) return body;
+  const lines = body.split("\n");
+  const written = extra.map(featureLine);
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^features\s*:/.test(lines[i])) continue;
+    // Past the key, past the list: that is where the new ones go.
+    let end = i + 1;
+    while (end < lines.length && /^\s+(-|\S)/.test(lines[end]) && !/^\S/.test(lines[end])) end++;
+    lines.splice(end, 0, ...written);
+    return lines.join("\n");
+  }
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return [...lines, "features:", ...written].join("\n");
+}
+
 /** A note for `p`: its front matter, a map, and the sequence under it. */
 export function plasmidNote(p: Plasmid, meta: { definition?: string; accession?: string; from?: string } = {}): string {
   const front = [
