@@ -27,5 +27,11 @@ features:
 ```
 ````
 
-The map runs in atomd's own engine (a components part), on the desktop.
+Commands: **Import a sequence file…** reads a GenBank or FASTA file in
+the vault into a plasmid note; **Import pasted sequence…** takes the same
+formats, or bases alone, pasted. **Export as GenBank** and **Export as
+FASTA** write the open note's plasmid out beside it.
+
+The blocks run in atomd's own engine (a components part), on the desktop;
+the commands run in the plugin's sandbox.
 What comes next, and how to develop it: [PLAN.md](PLAN.md).

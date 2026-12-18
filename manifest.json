@@ -29,6 +29,26 @@
         ],
         "component": "SequenceView"
       }
+    ],
+    "commands": [
+      {
+        "id": "import-file",
+        "title": "%cmd.importFile%"
+      },
+      {
+        "id": "import-text",
+        "title": "%cmd.importText%"
+      },
+      {
+        "id": "export-genbank",
+        "title": "%cmd.exportGenBank%",
+        "when": "noteOpen"
+      },
+      {
+        "id": "export-fasta",
+        "title": "%cmd.exportFasta%",
+        "when": "noteOpen"
+      }
     ]
   },
   "grants": {

@@ -8,10 +8,15 @@
   "capabilities": {
     "host": [
       "atomd.panel.post",
+      "atomd.ui.notify",
+      "atomd.ui.pick",
+      "atomd.ui.prompt",
       "atomd.ui.setBlockState",
+      "atomd.vault.create",
       "atomd.vault.files",
       "atomd.vault.read",
       "atomd.vault.tags",
+      "atomd.vault.write",
       "atomd.workspace.open"
     ]
   },

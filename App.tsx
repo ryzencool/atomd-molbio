@@ -1,1 +1,139 @@
+// MolBio's background half: the commands that bring sequences into the
+// vault and write them back out. The blocks in notes are drawn by the
+// components part (`components.tsx`).
 import "./atomd/assets";
+import {
+  createFile, eachFile, notify, onCommand, openFile, pick, prompt, readFile, t, writeFile,
+} from "atomd";
+import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
+import { parseGenBank, writeGenBank } from "./src/genbank";
+import { freeName, plasmidNote } from "./src/note";
+import { parsePlasmid, type Plasmid } from "./src/plasmid";
+import { plasmidBlocks } from "./src/sequence-block";
+
+const SEQUENCE_EXTS = ["gb", "gbk", "genbank", "ape", "fa", "fasta", "fna", "fsa", "seq", "txt"];
+const FOLDER = "Plasmids";
+
+type Imported = { plasmid: Plasmid; definition?: string; accession?: string };
+
+/** What `text` holds: a GenBank record, FASTA records, or bare bases. */
+function readSequenceText(text: string, fallbackName: string): Imported[] | { error: string } {
+  if (/^LOCUS\s/m.test(text)) {
+    const r = parseGenBank(text);
+    return "error" in r ? r : [r];
+  }
+  if (looksLikeFasta(text)) {
+    const records = parseFasta(text);
+    if (!records.length) return { error: t("import.empty") };
+    return records.map((r) => ({
+      plasmid: {
+        name: r.name || fallbackName,
+        length: r.sequence.length,
+        topology: "linear" as const,
+        features: [],
+        sequence: r.sequence,
+      },
+      definition: r.description || undefined,
+    }));
+  }
+  return { error: t("import.unknown") };
+}
+
+/** The names already taken in `folder`, lower case. */
+async function namesIn(folder: string): Promise<Set<string>> {
+  const taken = new Set<string>();
+  for await (const row of eachFile({ where: { field: "folder", value: folder }, select: ["basename"], limit: 2000 })) {
+    if (row.basename) taken.add(row.basename.toLowerCase());
+  }
+  return taken;
+}
+
+/** Writes a note for each plasmid and opens the first. */
+async function saveImported(records: Imported[], from?: string): Promise<void> {
+  const taken = await namesIn(FOLDER);
+  const made: string[] = [];
+  for (const r of records) {
+    const name = freeName(r.plasmid.name, taken);
+    taken.add(name.toLowerCase());
+    const path = `${FOLDER}/${name}.md`;
+    await createFile(path, { text: plasmidNote({ ...r.plasmid, name }, { ...r, from }) });
+    made.push(path);
+  }
+  if (!made.length) return;
+  await openFile(made[0]);
+  notify(made.length === 1 ? t("import.made", { name: made[0] }) : t("import.madeMany", { count: made.length }));
+}
+
+async function importFromVault(): Promise<void> {
+  const items: { id: string; label: string; detail?: string }[] = [];
+  for await (const row of eachFile({ select: ["path", "name", "ext", "folder"], limit: 5000 })) {
+    if (row.ext && SEQUENCE_EXTS.includes(row.ext)) items.push({ id: row.path, label: row.name ?? row.path, detail: row.folder || undefined });
+  }
+  if (!items.length) { notify(t("import.noFiles")); return; }
+  const path = await pick(items, { title: t("import.pickTitle"), placeholder: t("import.pickPlaceholder") });
+  if (!path) return;
+  const file = await readFile(path) as { text?: string };
+  const text = file.text ?? "";
+  const base = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
+  const read = readSequenceText(text, base);
+  if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
+  await saveImported(read, path);
+}
+
+async function importFromText(): Promise<void> {
+  const text = await prompt(t("import.pasteTitle"), {
+    placeholder: t("import.pastePlaceholder"),
+    multiline: true,
+    confirmLabel: t("import.pasteConfirm"),
+  }) as string | null;
+  if (!text || !text.trim()) return;
+  const read = readSequenceText(text, t("import.pastedName"));
+  if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
+  await saveImported(read);
+}
+
+/** The plasmid of the note at `path`: its only one, or the one picked. */
+async function plasmidOf(path: string | null): Promise<Plasmid | null> {
+  if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return null; }
+  const file = await readFile(path) as { text?: string };
+  const parsed = plasmidBlocks(file.text ?? "").map(parsePlasmid);
+  const ok = parsed.flatMap((p) => (p.ok ? [p.plasmid] : []));
+  if (!ok.length) {
+    const bad = parsed.find((p) => !p.ok);
+    notify(bad && !bad.ok ? t("export.badBlock", { message: bad.errors[0] }) : t("export.noPlasmid"));
+    return null;
+  }
+  if (ok.length === 1) return ok[0];
+  const id = await pick(ok.map((p, i) => ({ id: String(i), label: p.name, detail: `${p.length} bp` })), { title: t("export.pickTitle") });
+  return id == null ? null : ok[Number(id)];
+}
+
+async function exportAs(kind: "genbank" | "fasta", path: string | null): Promise<void> {
+  const p = await plasmidOf(path);
+  if (!p) return;
+  if (kind === "fasta" && !p.sequence) { notify(t("export.noSequence", { name: p.name })); return; }
+  const folder = (path ?? "").split("/").slice(0, -1).join("/");
+  const ext = kind === "genbank" ? "gb" : "fasta";
+  const taken = await namesIn(folder);
+  const name = freeName(p.name, new Set([...taken].filter((n) => n.endsWith(`.${ext}`))));
+  const out = `${folder ? `${folder}/` : ""}${name}.${ext}`;
+  const text = kind === "genbank" ? writeGenBank(p) : writeFasta(p);
+  try {
+    await createFile(out, { text });
+  } catch {
+    await writeFile(out, { text });
+  }
+  notify(t("export.wrote", { name: out }));
+}
+
+onCommand((id, context) => {
+  const run = async () => {
+    switch (id) {
+      case "import-file": return importFromVault();
+      case "import-text": return importFromText();
+      case "export-genbank": return exportAs("genbank", context.path);
+      case "export-fasta": return exportAs("fasta", context.path);
+    }
+  };
+  run().catch((e: unknown) => notify(t("failed", { message: e instanceof Error ? e.message : String(e) })));
+});
