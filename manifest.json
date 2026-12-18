@@ -89,6 +89,19 @@
       {
         "id": "new-box",
         "title": "%cmd.newBox%"
+      },
+      {
+        "id": "fetch-ncbi",
+        "title": "%cmd.fetchNcbi%"
+      },
+      {
+        "id": "fetch-addgene",
+        "title": "%cmd.fetchAddgene%"
+      },
+      {
+        "id": "blast",
+        "title": "%cmd.blast%",
+        "when": "noteOpen"
       }
     ],
     "views": [
@@ -130,6 +143,15 @@
       "atomd.vault.files",
       "atomd.vault.tags",
       "atomd.workspace.open"
-    ]
+    ],
+    "network": {
+      "hosts": [
+        "eutils.ncbi.nlm.nih.gov",
+        "blast.ncbi.nlm.nih.gov",
+        "www.addgene.org",
+        "addgene.org",
+        "media.addgene.org"
+      ]
+    }
   }
 }

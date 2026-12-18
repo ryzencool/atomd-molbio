@@ -16,14 +16,16 @@ import { ink, Text } from "../src/ui";
 import { COMMON, findEnzyme, type Enzyme } from "../src/enzymes";
 import { bands, cutCounts, digest, findSites, LADDER_1KB, type End, type Site } from "../src/digest";
 import { Gel, type Lane } from "../src/gel";
-import { designPairs, type Primer } from "../src/primer";
+import { designPairs, slice, type Primer } from "../src/primer";
+import { optimize, TABLES, type TableId } from "../src/codon";
+import { findGuides, PROFILES, type Guide } from "../src/crispr";
 import { assemble, cut, gibson, goldenGate, recombine, TYPE_IIS } from "../src/cloning";
 
 const bg = connect<typeof import("../App").api>();
 
 const notes = resource(() => bg.plasmids(), { reloadOn: [bg.changed] });
 const path = signal<string | null>(null);
-const tab = signal<"map" | "sequence" | "digest" | "primers" | "clone">("map");
+const tab = signal<"map" | "sequence" | "digest" | "primers" | "clone" | "codon" | "crispr">("map");
 const selected = signal(-1);
 /** The enzymes the digest tab has on; their cuts show on the map too. */
 const picked = signal<readonly string[]>([]);
@@ -542,6 +544,156 @@ function Clone(props: { plasmid: Plasmid }) {
   );
 }
 
+/** The codons an organism favours, written into a coding sequence. */
+const codonTable = signal<TableId>("ecoli");
+const gcSteer = signal(false);
+
+function Codon(props: { plasmid: Plasmid }) {
+  const p = props.plasmid;
+  const target = computed(() => targetOf(p));
+  const cds = computed(() => slice(p.sequence!, target().start, target().end));
+  const result = computed(() => {
+    const seq = cds();
+    if (seq.length % 3) return { trouble: t("codon.notThrees", { length: seq.length }) };
+    const r = optimize(seq, {
+      table: codonTable(),
+      avoid: picked(),
+      gcTarget: gcSteer() ? 0.5 : null,
+    });
+    return "error" in r ? { trouble: r.error } : { r };
+  });
+
+  return (
+    <Column gap={10}>
+      <Row gap={8}>
+        <Text size="sm" tone="muted" text={t("codon.target")} />
+        <Text size="sm" weight="semibold" text={target().name} />
+        <Text size="sm" tone="muted" text={`${cds().length.toLocaleString("en-US")} bp`} />
+      </Row>
+      <Row gap={6}>
+        {TABLES.map((table) => (
+          <Chip
+            label={table.name}
+            on={() => codonTable() === table.id}
+            testID={`table-${table.id}`}
+            onPress={() => codonTable.set(table.id)}
+          />
+        ))}
+        <Chip label={t("codon.steer")} on={() => gcSteer()} testID="gc-steer" onPress={() => gcSteer.update((on) => !on)} />
+      </Row>
+      {() => {
+        const got = result();
+        if ("trouble" in got) return <PanelText size="sm" tone="muted" text={got.trouble} />;
+        const r = got.r;
+        return (
+          <Column gap={6}>
+            <Row gap={10}>
+              <Text size="sm" text={t("codon.changed", { count: r.changed })} />
+              <Text size="sm" tone="muted" text={`CAI ${r.cai.before.toFixed(2)} \u2192 ${r.cai.after.toFixed(2)}`} />
+              <Text size="sm" tone="muted" text={`GC ${(r.gc.before * 100).toFixed(0)}% \u2192 ${(r.gc.after * 100).toFixed(0)}%`} />
+              {picked().length
+                ? <Text size="sm" tone="muted" text={r.left.length ? t("codon.left", { names: r.left.join(", ") }) : t("codon.clean", { count: picked().length })} />
+                : null}
+              <Button
+                variant="ghost"
+                label={t("codon.save")}
+                testID="save-codon"
+                onPress={() => void bg.saveProduct({ name: `${target().name} (${codonTable()})`, sequence: r.sequence, circular: false })}
+              />
+            </Row>
+            {r.notes.length ? <Text size="sm" tone="muted" text={r.notes.join("; ")} /> : null}
+            <Text size="sm" mono text={r.sequence.length > 600 ? `${r.sequence.slice(0, 600)}\u2026` : r.sequence} />
+          </Column>
+        );
+      }}
+    </Column>
+  );
+}
+
+/** The guides a nuclease can cut in this molecule. */
+const profileId = signal("spcas9");
+const strictGc = signal(false);
+
+function guideLine(g: Guide): string {
+  return [
+    `${g.start.toLocaleString("en-US")}\u2013${g.end.toLocaleString("en-US")}`,
+    g.strand > 0 ? "+" : "\u2212",
+    `GC ${(g.gc * 100).toFixed(0)}%`,
+    `${t("crispr.cut")} ${g.cut.toLocaleString("en-US")}`,
+    g.seedHits > 1 ? t("crispr.elsewhere", { count: g.seedHits - 1 }) : "",
+  ].filter(Boolean).join(" \u00b7 ");
+}
+
+function Crispr(props: { plasmid: Plasmid }) {
+  const p = props.plasmid;
+  const topology = p.topology === "circular" ? "circular" : "linear";
+  const target = computed(() => targetOf(p));
+  const guides = computed(() => {
+    const profile = PROFILES.find((x) => x.id === profileId()) ?? PROFILES[0];
+    const whole = target().start === 1 && target().end === p.length;
+    const found = findGuides(p.sequence!, {
+      profile,
+      topology,
+      range: whole ? null : [target().start, target().end],
+      strictGc: strictGc(),
+      limit: 20,
+    });
+    return "error" in found ? { trouble: found.error } : { found };
+  });
+
+  return (
+    <Column gap={10}>
+      <Row gap={8}>
+        <Text size="sm" tone="muted" text={t("crispr.target")} />
+        <Text size="sm" weight="semibold" text={target().name} />
+      </Row>
+      <Row gap={6}>
+        {PROFILES.map((profile) => (
+          <Chip
+            label={profile.name}
+            on={() => profileId() === profile.id}
+            testID={`profile-${profile.id}`}
+            onPress={() => profileId.set(profile.id)}
+          />
+        ))}
+        <Chip label={t("crispr.strict")} on={() => strictGc()} testID="strict-gc" onPress={() => strictGc.update((on) => !on)} />
+      </Row>
+      {() => {
+        const got = guides();
+        if ("trouble" in got) return <PanelText size="sm" tone="muted" text={got.trouble} />;
+        if (!got.found.length) return <PanelText size="sm" tone="muted" text={t("crispr.none")} />;
+        return (
+          <Column gap={6}>
+            <Row gap={8}>
+              <Text size="sm" text={t("crispr.found", { count: got.found.length })} />
+              <Button
+                variant="ghost"
+                label={t("crispr.save")}
+                testID="save-guides"
+                onPress={() => {
+                  const c = current();
+                  if (c) void bg.saveGuides({ path: c, target: target().name, guides: got.found.slice(0, 10) });
+                }}
+              />
+            </Row>
+            {got.found.map((g, i) => (
+              <View class="rounded-md border border-border p-2 gap-1" testID={`guide-${i}`}>
+                <Row gap={8}>
+                  <Text size="sm" mono text={g.spacer} />
+                  <Text size="sm" tone="muted" mono text={g.pam} />
+                  <Text size="sm" weight="semibold" text={g.score.toFixed(2)} />
+                </Row>
+                <Text size="sm" tone="muted" text={guideLine(g)} />
+                {g.warnings.length ? <Text size="sm" tone="danger" text={g.warnings.map((w) => t(`crispr.warn.${w}`)).join(" \u00b7 ")} /> : null}
+              </View>
+            ))}
+          </Column>
+        );
+      }}
+    </Column>
+  );
+}
+
 function Middle(props: { plasmid: Plasmid }) {
   const p = props.plasmid;
   return (
@@ -580,6 +732,20 @@ function Middle(props: { plasmid: Plasmid }) {
           onPress={() => tab.set("primers")}
           testID="tab-primers"
         />
+        <Tab
+          label={t("workbench.codon")}
+          on={() => tab() === "codon" && !!p.sequence}
+          disabled={!p.sequence}
+          onPress={() => tab.set("codon")}
+          testID="tab-codon"
+        />
+        <Tab
+          label={t("workbench.crispr")}
+          on={() => tab() === "crispr" && !!p.sequence}
+          disabled={!p.sequence}
+          onPress={() => tab.set("crispr")}
+          testID="tab-crispr"
+        />
         <Button
           variant="ghost"
           label={t("workbench.annotate")}
@@ -592,6 +758,8 @@ function Middle(props: { plasmid: Plasmid }) {
         if (tab() === "digest" && p.sequence) return <Digest plasmid={p} />;
         if (tab() === "primers" && p.sequence) return <Primers plasmid={p} />;
         if (tab() === "clone" && p.sequence) return <Clone plasmid={p} />;
+        if (tab() === "codon" && p.sequence) return <Codon plasmid={p} />;
+        if (tab() === "crispr" && p.sequence) return <Crispr plasmid={p} />;
         if (tab() === "map" || !p.sequence) return <MapCanvas plasmid={p} selected={selected} sites={() => pickedSites(p)} />;
         return (
           <SequenceBody

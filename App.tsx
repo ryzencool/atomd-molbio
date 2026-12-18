@@ -4,7 +4,7 @@
 import "./atomd/assets";
 import {
   confirm, createFile, eachFile, notify, onCommand, onVaultChanged, openFile, pick, prompt,
-  readFile, serve, t, writeFile,
+  readFile, serve, setStatus, t, writeFile,
 } from "atomd";
 import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
 import { parseGenBank, writeGenBank } from "./src/genbank";
@@ -17,6 +17,8 @@ import { plasmidBlocks, plasmidBlockSpans, replaceBlock } from "./src/sequence-b
 import { addToLog, entryPath, freshEntry, logLine } from "./src/notebook";
 import { platesIn, primerRows, type Entry, type PrimerRow } from "./src/inventory";
 import type { Plate } from "./src/plate";
+import { blast, fetchAccession, fetchAddgene, type Hit } from "./src/remote";
+import type { Guide } from "./src/crispr";
 
 const SEQUENCE_EXTS = ["gb", "gbk", "genbank", "ape", "fa", "fasta", "fna", "fsa", "seq", "txt"];
 const FOLDER = "Plasmids";
@@ -86,6 +88,105 @@ async function openNotebook(): Promise<void> {
   const entry = await todaysEntry(new Date());
   if (entry.fresh) await createFile(entry.path, { text: entry.text });
   await openFile(entry.path);
+}
+
+/** A plain GET through NSH's fetch, for the modules that ask the network. */
+async function httpGet(url: string): Promise<string> {
+  const res = await fetch(url, { headers: { Accept: "text/plain, */*" } });
+  if (!res.ok) throw new Error(t("remote.http", { status: String(res.status) }));
+  return res.text();
+}
+
+async function httpPost(url: string, body: string): Promise<string> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  if (!res.ok) throw new Error(t("remote.http", { status: String(res.status) }));
+  return res.text();
+}
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** Asks NCBI for an accession and writes what comes back as a note. */
+async function fetchFromNcbi(): Promise<void> {
+  const accession = await prompt(t("remote.ncbiTitle"), {
+    placeholder: t("remote.ncbiPlaceholder"),
+    confirmLabel: t("remote.fetch"),
+  }) as string | null;
+  if (!accession || !accession.trim()) return;
+  notify(t("remote.asking", { name: accession.trim() }));
+  const got = await fetchAccession(accession, httpGet);
+  if ("error" in got) { notify(t("import.failed", { message: got.error })); return; }
+  const read = readSequenceText(got.text, accession.trim());
+  if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
+  await saveImported(read, `NCBI ${accession.trim()}`);
+}
+
+/** Follows a link from Addgene's Sequences tab and writes the plasmid. */
+async function fetchFromAddgene(): Promise<void> {
+  const url = await prompt(t("remote.addgeneTitle"), {
+    placeholder: t("remote.addgenePlaceholder"),
+    confirmLabel: t("remote.fetch"),
+  }) as string | null;
+  if (!url || !url.trim()) return;
+  notify(t("remote.askingAddgene"));
+  const got = await fetchAddgene(url, httpGet);
+  if ("error" in got) { notify(t("import.failed", { message: got.error })); return; }
+  const read = readSequenceText(got.text, t("remote.addgeneName"));
+  if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
+  await saveImported(read, url.trim());
+}
+
+/** The rows a BLAST result writes into the note. */
+function hitTable(hits: readonly Hit[]): string[] {
+  const head = [
+    `| ${t("blast.colHit")} | ${t("blast.colTitle")} | ${t("blast.colIdentity")} | ${t("blast.colLength")} | E | ${t("blast.colBits")} |`,
+    "| --- | --- | --- | --- | --- | --- |",
+  ];
+  const rows = hits.slice(0, 25).map((h) => {
+    const title = h.title.length > 70 ? `${h.title.slice(0, 69)}\u2026` : h.title;
+    return `| ${h.accession} | ${title.replace(/\|/g, "\\|")} | ${(h.identity * 100).toFixed(1)}% | ${h.length.toLocaleString("en-US")} | ${h.evalue.toExponential(1)} | ${h.bits.toFixed(0)} |`;
+  });
+  return [...head, ...rows];
+}
+
+/** Sends a plasmid's bases to NCBI BLAST, once the user has said yes, and
+ * writes the hits back into the note. */
+async function blastNote(path: string | null): Promise<void> {
+  const p = await plasmidOf(path);
+  if (!p || !path) return;
+  if (!p.sequence) { notify(t("export.noSequence", { name: p.name })); return; }
+  const ok = await confirm(t("blast.confirmTitle", { name: p.name }), {
+    message: t("blast.confirmBody", { length: p.length }),
+    confirmLabel: t("blast.confirmButton"),
+  });
+  if (!ok) return;
+  notify(t("blast.sent"));
+  const result = await blast(p.sequence, { get: httpGet, post: httpPost, sleep }, {
+    program: "megablast",
+    onWait: (seconds) => setStatus(t("blast.waiting", { seconds }), { icon: "search" }),
+  });
+  setStatus(null);
+  if ("error" in result) { notify(t("import.failed", { message: result.error })); return; }
+  if (!result.hits.length) { notify(t("blast.none", { name: p.name })); return; }
+  const file = await readFile(path) as { text?: string };
+  const lines = (file.text ?? "").split(/\r?\n/);
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const text = [
+    ...lines,
+    "",
+    `## ${t("blast.heading")}`,
+    "",
+    t("blast.said", { rid: result.rid, when: new Date().toISOString().slice(0, 10) }),
+    "",
+    ...hitTable(result.hits),
+    "",
+  ].join("\n");
+  await writeFile(path, { text });
+  await log(t("blast.logged", { name: p.name, count: result.hits.length }), [path]);
+  notify(t("blast.wrote", { count: result.hits.length }));
 }
 
 /** Writes a fresh plate or freezer box as a note of its own. */
@@ -309,6 +410,36 @@ async function savePrimers(path: string, target: string, pair: Pair): Promise<vo
   notify(t("primers.saved", { name: target }));
 }
 
+/** Writes the guides found for a target into the note, as a table under
+ * `## Guides`. */
+async function saveGuides(path: string, target: string, guides: readonly Guide[]): Promise<void> {
+  const file = await readFile(path) as { text?: string };
+  const lines = (file.text ?? "").split(/\r?\n/);
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const rows = guides.map((g) => [
+    `\`${g.spacer}\``,
+    g.pam,
+    g.strand > 0 ? "+" : "\u2212",
+    `${g.start.toLocaleString("en-US")}\u2013${g.end.toLocaleString("en-US")}`,
+    `${(g.gc * 100).toFixed(0)}%`,
+    g.score.toFixed(2),
+    g.seedHits > 1 ? t("crispr.elsewhere", { count: g.seedHits - 1 }) : "",
+  ].join(" | "));
+  const text = [
+    ...lines,
+    "",
+    `## ${t("crispr.heading", { name: target })}`,
+    "",
+    `| ${t("crispr.colSpacer")} | PAM | ${t("crispr.colStrand")} | ${t("primers.colAt")} | GC | ${t("crispr.colScore")} | ${t("crispr.colNotes")} |`,
+    "| --- | --- | --- | --- | --- | --- | --- |",
+    ...rows.map((r) => `| ${r} |`),
+    "",
+  ].join("\n");
+  await writeFile(path, { text });
+  await log(t("crispr.logged", { name: target, count: guides.length }), [path]);
+  notify(t("crispr.saved", { count: guides.length }));
+}
+
 /** Reads an .ab1 trace in the vault into a note: the read it called, and a
  * block that draws its chromatogram. */
 async function importTrace(): Promise<void> {
@@ -466,6 +597,9 @@ export const api = serve({
   annotate: (path: string) => annotateNote(path),
   /** The workbench's Save button on a primer pair. */
   savePrimers: (args: { path: string; target: string; pair: Pair }) => savePrimers(args.path, args.target, args.pair),
+  /** The workbench's CRISPR tab, writing the guides it found. */
+  saveGuides: (args: { path: string; target: string; guides: Guide[] }) =>
+    saveGuides(args.path, args.target, args.guides),
   /** The workbench's Clone tab, writing what a reaction made. */
   saveProduct: (args: { name: string; sequence: string; circular: boolean }) =>
     saveProduct(args.name, args.sequence, args.circular),
@@ -497,6 +631,9 @@ onCommand((id, context) => {
       case "import-trace": return importTrace();
       case "notebook": return openNotebook();
       case "new-box": return newBox();
+      case "fetch-ncbi": return fetchFromNcbi();
+      case "fetch-addgene": return fetchFromAddgene();
+      case "blast": return blastNote(context.path);
       case "workbench": return;
       case "library": return;
     }

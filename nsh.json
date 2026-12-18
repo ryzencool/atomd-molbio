@@ -13,13 +13,23 @@
       "atomd.ui.pick",
       "atomd.ui.prompt",
       "atomd.ui.setBlockState",
+      "atomd.ui.status",
       "atomd.vault.create",
       "atomd.vault.files",
       "atomd.vault.read",
       "atomd.vault.tags",
       "atomd.vault.write",
       "atomd.workspace.open"
-    ]
+    ],
+    "network": {
+      "hosts": [
+        "eutils.ncbi.nlm.nih.gov",
+        "blast.ncbi.nlm.nih.gov",
+        "www.addgene.org",
+        "addgene.org",
+        "media.addgene.org"
+      ]
+    }
   },
   "resolve": {
     "alias": {

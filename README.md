@@ -90,6 +90,22 @@ wells:
 - **New plate or freezer box** makes a box note with a `plate` block ready
   to fill in.
 
+- The **Codon** tab rewrites a coding sequence in the codons an organism
+  favours — E. coli, yeast, human, mouse or fly — keeping the protein the
+  same, clearing the enzyme sites picked in Digest, breaking up long runs
+  of one base and, if asked, steering GC towards half. It says what the
+  CAI and the GC were before and after.
+- The **CRISPR** tab finds the guides a nuclease can cut: SpCas9 (NGG or
+  NAG), SaCas9, Cas12a, each scored — CRISPRater where it applies — with
+  GC, runs, hairpins and how often the guide's seed turns up elsewhere in
+  the same molecule. The best ten can be written into the note.
+- **Fetch from NCBI…** takes an accession and writes the GenBank record as
+  a plasmid note; **Fetch from Addgene…** takes a link from Addgene's own
+  Sequences tab (Addgene has no free API, so the link comes from there).
+- **BLAST this plasmid at NCBI…** asks NCBI to search, after saying plainly
+  that the plasmid's bases leave the vault, and writes the hits into the
+  note as a table.
+
 Commands: **Import a sequence file…** reads a GenBank or FASTA file in
 the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as
