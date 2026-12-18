@@ -42,5 +42,18 @@
   "export.badBlock": "質體區塊：%{message}",
   "export.pickTitle": "匯出哪一個質體？",
   "export.noSequence": "%{name} 沒有序列可寫",
-  "export.wrote": "已寫入 %{name}"
+  "export.wrote": "已寫入 %{name}",
+  "workbench.title": "工作台",
+  "workbench.plasmids": "質體",
+  "workbench.features": "特徵",
+  "workbench.map": "圖譜",
+  "workbench.sequence": "序列",
+  "workbench.openNote": "開啟筆記",
+  "workbench.loading": "正在讀取庫…",
+  "workbench.noPlasmids": "還沒有質體",
+  "workbench.noPlasmidsHelp": "執行「匯入序列檔案…」，或在筆記裡寫一個 plasmid 區塊。",
+  "workbench.noFeatures": "沒有特徵",
+  "workbench.noSequence": "沒有序列",
+  "workbench.unreadable": "讀不了這個質體",
+  "workbench.noPlasmidBlock": "這篇筆記裡沒有質體區塊。"
 }

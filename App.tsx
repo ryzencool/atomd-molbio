@@ -3,7 +3,8 @@
 // components part (`components.tsx`).
 import "./atomd/assets";
 import {
-  createFile, eachFile, notify, onCommand, openFile, pick, prompt, readFile, t, writeFile,
+  createFile, eachFile, notify, onCommand, onVaultChanged, openFile, pick, prompt, readFile,
+  serve, t, writeFile,
 } from "atomd";
 import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
 import { parseGenBank, writeGenBank } from "./src/genbank";
@@ -126,6 +127,43 @@ async function exportAs(kind: "genbank" | "fasta", path: string | null): Promise
   notify(t("export.wrote", { name: out }));
 }
 
+/** What the workbench asks for: the plasmids in the vault, and one of them
+ * read and parsed (its note's path and the name identify it). */
+export const api = serve({
+  /** Every note holding a plasmid block, by name; the index's rows alone,
+   * so a vault of many notes doesn't read them all. */
+  plasmids: async (): Promise<{ path: string; name: string; length: number | null }[]> => {
+    const out: { path: string; name: string; length: number | null }[] = [];
+    for await (const row of eachFile({
+      where: { field: "markdown", value: true },
+      select: ["path", "basename", "frontmatter"],
+      limit: 4000,
+    })) {
+      const front = (row.frontmatter ?? {}) as Record<string, unknown>;
+      if (front["molbio-kind"] !== "plasmid" && front.type !== "plasmid") continue;
+      out.push({
+        path: row.path,
+        name: typeof front.name === "string" && front.name ? front.name : row.basename ?? row.path,
+        length: typeof front.length === "number" ? front.length : null,
+      });
+    }
+    out.sort((a, b) => a.name.localeCompare(b.name));
+    return out;
+  },
+  /** The plasmids in a note, parsed; `error` when one doesn't read. */
+  read: async (path: string): Promise<{ plasmids: Plasmid[]; error?: string }> => {
+    const file = await readFile(path) as { text?: string };
+    const parsed = plasmidBlocks(file.text ?? "").map(parsePlasmid);
+    const ok = parsed.flatMap((r) => (r.ok ? [r.plasmid] : []));
+    const bad = parsed.find((r) => !r.ok);
+    return { plasmids: ok, error: !ok.length && bad && !bad.ok ? bad.errors[0] : undefined };
+  },
+  open: (path: string) => openFile(path),
+});
+
+// The workbench reads again when a note changes.
+onVaultChanged(() => api.changed());
+
 onCommand((id, context) => {
   const run = async () => {
     switch (id) {
@@ -133,6 +171,7 @@ onCommand((id, context) => {
       case "import-text": return importFromText();
       case "export-genbank": return exportAs("genbank", context.path);
       case "export-fasta": return exportAs("fasta", context.path);
+      case "workbench": return;
     }
   };
   run().catch((e: unknown) => notify(t("failed", { message: e instanceof Error ? e.message : String(e) })));

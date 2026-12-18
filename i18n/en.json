@@ -42,5 +42,18 @@
   "export.badBlock": "The plasmid block: %{message}",
   "export.pickTitle": "Which plasmid?",
   "export.noSequence": "%{name} has no sequence to write",
-  "export.wrote": "Wrote %{name}"
+  "export.wrote": "Wrote %{name}",
+  "workbench.title": "Workbench",
+  "workbench.plasmids": "Plasmids",
+  "workbench.features": "Features",
+  "workbench.map": "Map",
+  "workbench.sequence": "Sequence",
+  "workbench.openNote": "Open note",
+  "workbench.loading": "Reading the vault…",
+  "workbench.noPlasmids": "No plasmids yet",
+  "workbench.noPlasmidsHelp": "Run Import a sequence file… or write a plasmid block in a note.",
+  "workbench.noFeatures": "No features",
+  "workbench.noSequence": "No sequence",
+  "workbench.unreadable": "Can't read this plasmid",
+  "workbench.noPlasmidBlock": "Its note has no plasmid block."
 }

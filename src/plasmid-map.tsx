@@ -2,11 +2,11 @@
 // A ```plasmid block: a circular or linear map on a canvas. Hover names a
 // feature, a press keeps it selected, a drag turns a circular map, a
 // double press turns it back.
-import { Canvas, computed, signal, View, type CanvasRenderingContext2D } from "nsh";
+import { Canvas, computed, signal, View, type Accessor, type CanvasRenderingContext2D, type Signal } from "nsh";
 import { t } from "atomd";
 import { Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
-import { featureColor, formatBp, gcContent, parsePlasmid, span, type Plasmid } from "./plasmid";
+import { featureColor, formatBp, gcContent, parsePlasmid, span, type Feature, type Plasmid } from "./plasmid";
 import {
   angleOf, FONT_SIZE, heightFor, hit, LANE, laneRadius, linearLayout, circleLayout, pointerAngle, strandArrow,
   type CircleLayout, type Layout, type LinearLayout,
@@ -181,6 +181,88 @@ function drawLinear(cx: CanvasRenderingContext2D, p: Plasmid, l: LinearLayout, h
   }
 }
 
+/** The map itself: a canvas that draws `plasmid` and takes the pointer.
+ * `selected` is shared, so a workbench's list and its map agree on it. */
+export function MapCanvas(props: { plasmid: Plasmid; selected: Signal<number>; hovered?: Signal<number>; height?: Accessor<number> }) {
+  const p = props.plasmid;
+  const width = signal(0);
+  const rotation = signal(0);
+  const hover = props.hovered ?? signal(-1);
+  const height = computed(() => (props.height ? props.height() : width() ? heightFor(p, width()) : 0));
+  const layout = computed<Layout | null>(() => {
+    const w = width(), h = height();
+    if (!w || !h) return null;
+    return p.topology === "circular" ? circleLayout(p, w, h, rotation()) : linearLayout(p, w);
+  });
+  let drag: { from: number; rotation: number; moved: boolean } | null = null;
+  const at = (x: number, y: number) => {
+    const l = layout();
+    return l ? hit(p, l, x, y, rotation()) : -1;
+  };
+  return (
+    <View
+      testID="molbio-plasmid"
+      style={{ width: "100%" }}
+      onLayout={(e) => width.set(Math.round(e.bounds.size.width))}
+    >
+      {() => (height() ? (
+        <Canvas
+          focusable={false}
+          style={{ width: "100%", height: height() }}
+          onMouseMove={(e) => {
+            const l = layout();
+            if (drag && e.pressedButton != null && l && l.kind === "circular") {
+              const delta = pointerAngle(l, e.position.x, e.position.y) - drag.from;
+              if (Math.abs(delta) > 0.02) drag.moved = true;
+              rotation.set(drag.rotation + delta);
+              return;
+            }
+            const i = at(e.position.x, e.position.y);
+            if (i !== hover()) hover.set(i);
+          }}
+          onMouseLeave={() => { drag = null; hover.set(-1); }}
+          onPressDown={(e) => {
+            const l = layout();
+            if (l && l.kind === "circular") drag = { from: pointerAngle(l, e.position.x, e.position.y), rotation: rotation(), moved: false };
+          }}
+          onPress={(e) => {
+            const moved = drag?.moved ?? false;
+            drag = null;
+            if (moved) return;
+            if (e.clickCount === 2) { rotation.set(0); return; }
+            const i = at(e.position.x, e.position.y);
+            props.selected.set(i === props.selected() ? -1 : i);
+          }}
+          draw={(cx) => {
+            const l = layout();
+            if (!l) return;
+            const c = ink();
+            if (l.kind === "circular") drawCircular(cx, p, l, rotation(), hover(), props.selected(), c);
+            else drawLinear(cx, p, l, hover(), props.selected(), c);
+          }}
+        />
+      ) : null)}
+    </View>
+  );
+}
+
+/** What a plasmid's size, shape and feature count come to, in one line. */
+export function plasmidSummary(p: Plasmid): string {
+  const gc = gcContent(p.sequence);
+  return [
+    `${p.length.toLocaleString("en-US")} bp`,
+    t(p.topology),
+    t("features", { count: p.features.length }),
+    gc == null ? null : `GC ${(gc * 100).toFixed(1)}%`,
+  ].filter(Boolean).join(" \u00b7 ");
+}
+
+/** One feature in a line: its kind, where it is, how long, which strand. */
+export function featureLine(f: Feature, length: number): string {
+  const range = `${f.start.toLocaleString("en-US")}\u2013${f.end.toLocaleString("en-US")}`;
+  return [f.type, range, `${span(f, length).toLocaleString("en-US")} bp`, strandArrow(f), f.notes].filter(Boolean).join(" \u00b7 ");
+}
+
 export function PlasmidMap(props: BlockProps) {
   const parsed = parsePlasmid(props.source ?? "");
   if (!parsed.ok) {
@@ -191,91 +273,23 @@ export function PlasmidMap(props: BlockProps) {
     );
   }
   const p = parsed.plasmid;
-  const width = signal(0);
-  const rotation = signal(0);
   const hover = signal(-1);
   const selected = signal(-1);
-  const height = computed(() => (width() ? heightFor(p, width()) : 0));
-  const layout = computed<Layout | null>(() => {
-    const w = width(), h = height();
-    if (!w) return null;
-    return p.topology === "circular" ? circleLayout(p, w, h, rotation()) : linearLayout(p, w);
-  });
-  let drag: { from: number; rotation: number; moved: boolean } | null = null;
-
-  const at = (x: number, y: number) => {
-    const l = layout();
-    return l ? hit(p, l, x, y, rotation()) : -1;
-  };
-
   const shown = computed(() => (hover() >= 0 ? hover() : selected()));
-  const gc = gcContent(p.sequence);
-  const summary = [
-    `${p.length.toLocaleString("en-US")} bp`,
-    t(p.topology),
-    t("features", { count: p.features.length }),
-    gc == null ? null : `GC ${(gc * 100).toFixed(1)}%`,
-  ].filter(Boolean).join(" · ");
-
   return (
     <Column gap={6}>
       <Row gap={8}>
         <Text weight="semibold" text={p.name} />
-        <Text size="sm" tone="muted" text={summary} />
+        <Text size="sm" tone="muted" text={plasmidSummary(p)} />
       </Row>
-      <View
-        testID="molbio-plasmid"
-        style={{ width: "100%" }}
-        onLayout={(e) => width.set(Math.round(e.bounds.size.width))}
-      >
-        {() => (height() ? (
-          <Canvas
-            focusable={false}
-            style={{ width: "100%", height: height() }}
-            onMouseMove={(e) => {
-              const l = layout();
-              if (drag && e.pressedButton != null && l && l.kind === "circular") {
-                const delta = pointerAngle(l, e.position.x, e.position.y) - drag.from;
-                if (Math.abs(delta) > 0.02) drag.moved = true;
-                rotation.set(drag.rotation + delta);
-                return;
-              }
-              const i = at(e.position.x, e.position.y);
-              if (i !== hover()) hover.set(i);
-            }}
-            onMouseLeave={() => { drag = null; hover.set(-1); }}
-            onPressDown={(e) => {
-              const l = layout();
-              if (l && l.kind === "circular") drag = { from: pointerAngle(l, e.position.x, e.position.y), rotation: rotation(), moved: false };
-            }}
-            onPress={(e) => {
-              const moved = drag?.moved ?? false;
-              drag = null;
-              if (moved) return;
-              if (e.clickCount === 2) { rotation.set(0); return; }
-              const i = at(e.position.x, e.position.y);
-              selected.set(i === selected() ? -1 : i);
-            }}
-            draw={(cx) => {
-              const l = layout();
-              if (!l) return;
-              const c = ink();
-              if (l.kind === "circular") drawCircular(cx, p, l, rotation(), hover(), selected(), c);
-              else drawLinear(cx, p, l, hover(), selected(), c);
-            }}
-          />
-        ) : null)}
-      </View>
+      <MapCanvas plasmid={p} selected={selected} hovered={hover} />
       {() => {
         const i = shown();
         if (i < 0) return <Text size="sm" tone="muted" text=" " />;
-        const f = p.features[i];
-        const range = `${f.start.toLocaleString("en-US")}–${f.end.toLocaleString("en-US")}`;
-        const bits = [f.type, range, `${span(f, p.length).toLocaleString("en-US")} bp`, strandArrow(f), f.notes].filter(Boolean).join(" · ");
         return (
           <Row gap={8}>
-            <Text size="sm" weight="semibold" text={f.name} />
-            <Text size="sm" tone="muted" text={bits} />
+            <Text size="sm" weight="semibold" text={p.features[i].name} />
+            <Text size="sm" tone="muted" text={featureLine(p.features[i], p.length)} />
           </Row>
         );
       }}

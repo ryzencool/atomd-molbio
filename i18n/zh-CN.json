@@ -42,5 +42,18 @@
   "export.badBlock": "质粒块：%{message}",
   "export.pickTitle": "导出哪一个质粒？",
   "export.noSequence": "%{name} 没有序列可写",
-  "export.wrote": "已写入 %{name}"
+  "export.wrote": "已写入 %{name}",
+  "workbench.title": "工作台",
+  "workbench.plasmids": "质粒",
+  "workbench.features": "特征",
+  "workbench.map": "图谱",
+  "workbench.sequence": "序列",
+  "workbench.openNote": "打开笔记",
+  "workbench.loading": "正在读取库…",
+  "workbench.noPlasmids": "还没有质粒",
+  "workbench.noPlasmidsHelp": "运行「导入序列文件…」，或在笔记里写一个 plasmid 块。",
+  "workbench.noFeatures": "没有特征",
+  "workbench.noSequence": "没有序列",
+  "workbench.unreadable": "读不了这个质粒",
+  "workbench.noPlasmidBlock": "这篇笔记里没有质粒块。"
 }

@@ -5,3 +5,5 @@ import "../manifest.json?url";
 import "../i18n/en.json?url";
 import "../i18n/zh-CN.json?url";
 import "../i18n/zh-TW.json?url";
+import "../panels/workbench/bundle.js?url";
+import "../icons/molbio.svg?url";

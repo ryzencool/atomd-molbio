@@ -1,0 +1,216 @@
+/** @jsxImportSource nsh */
+// The molecular workbench: a plasmid picked on the left, its map or its
+// sequence in the middle, and what is selected on the right. The map, the
+// list and the sequence share one selection, so picking a feature anywhere
+// shows it everywhere.
+import { computed, mount, signal, View } from "nsh";
+import { connect, resource, t } from "atomd";
+import { Button, Column, Empty, Row, Text as PanelText } from "atomd/panel";
+import { Text as NshText } from "nsh";
+import { featureLine, MapCanvas, plasmidSummary } from "../src/plasmid-map";
+import { buildModel, SequenceBody } from "../src/sequence-view";
+import { featureColor, gcContent, span, type Plasmid } from "../src/plasmid";
+import { gcShare, meltingTemp, translate } from "../src/seq";
+import type { SequenceOptions } from "../src/sequence-block";
+import { ink, Text } from "../src/ui";
+
+const bg = connect<typeof import("../App").api>();
+
+const notes = resource(() => bg.plasmids(), { reloadOn: [bg.changed] });
+const path = signal<string | null>(null);
+const tab = signal<"map" | "sequence">("map");
+const selected = signal(-1);
+
+// The note picked, else the first the vault has.
+const current = computed(() => path() ?? notes()?.[0]?.path ?? null);
+const loaded = resource(() => {
+  const p = current();
+  return p ? bg.read(p) : null;
+}, { reloadOn: [bg.changed] });
+const plasmid = computed<Plasmid | null>(() => loaded()?.plasmids[0] ?? null);
+
+/** A row of a list that shows whether it is picked. `atomd/panel`'s Button
+ * reads its variant once, so the highlight wouldn't follow the signal. */
+function PickRow(props: { label: string; on: () => boolean; onPress: () => void; color?: string; testID?: string }) {
+  return (
+    <View
+      role="button"
+      class="flex-row items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted"
+      classList={{ "bg-muted": props.on() }}
+      onPress={props.onPress}
+      testID={props.testID}
+    >
+      {props.color ? <View style={{ width: 9, height: 9, borderRadius: 2.5, backgroundColor: props.color }} /> : null}
+      <NshText
+        class={props.on() ? "font-semibold text-foreground" : "text-foreground"}
+        style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}
+      >
+        {props.label}
+      </NshText>
+    </View>
+  );
+}
+
+/** One of a row of tabs; `atomd/panel`'s Button would keep the look it
+ * had when it was made. */
+function Tab(props: { label: string; on: () => boolean; disabled?: boolean; onPress: () => void; testID?: string }) {
+  return (
+    <View
+      role="button"
+      class="rounded-md px-3 py-1.5 border border-border"
+      classList={{ "bg-primary border-primary": props.on(), "opacity-50": !!props.disabled }}
+      onPress={() => { if (!props.disabled) props.onPress(); }}
+      testID={props.testID}
+    >
+      <NshText
+        class={props.on() ? "font-semibold text-primary-foreground" : "text-foreground"}
+        style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}
+      >
+        {props.label}
+      </NshText>
+    </View>
+  );
+}
+
+const SEQUENCE_OPTIONS: SequenceOptions = {
+  plasmid: "", bases: null, source: null, range: null, wrap: null, features: true,
+  translation: null, complement: true, gc: false, gcWindow: 10, orfs: false, restriction: null,
+};
+
+function Sidebar() {
+  return (
+    <Column gap={2}>
+      <PanelText size="sm" tone="muted" text={t("workbench.plasmids")} />
+      {() => {
+        const list = notes();
+        if (!list) return <PanelText size="sm" tone="muted" text={t("workbench.loading")} />;
+        if (!list.length) return <PanelText size="sm" tone="muted" text={t("workbench.noPlasmids")} />;
+        return list.map((n) => (
+          <PickRow
+            label={n.name}
+            on={() => current() === n.path}
+            testID={`plasmid-${n.path}`}
+            onPress={() => { path.set(n.path); selected.set(-1); }}
+          />
+        ));
+      }}
+    </Column>
+  );
+}
+
+/** The selected feature, or the plasmid itself when none is. */
+function Properties(props: { plasmid: Plasmid }) {
+  const p = props.plasmid;
+  return (
+    <Column gap={8}>
+      {() => {
+        const i = selected();
+        if (i < 0 || i >= p.features.length) {
+          const gc = gcContent(p.sequence);
+          return (
+            <Column gap={3}>
+              <Text weight="semibold" text={p.name} />
+              <Text size="sm" tone="muted" text={`${p.length.toLocaleString("en-US")} bp \u00b7 ${t(p.topology)}`} />
+              {gc == null
+                ? <Text size="sm" tone="muted" text={t("workbench.noSequence")} />
+                : <Text size="sm" tone="muted" text={`GC ${(gc * 100).toFixed(1)}%`} />}
+              <Text size="sm" tone="muted" text={t("features", { count: p.features.length })} />
+            </Column>
+          );
+        }
+        const f = p.features[i];
+        const bases = p.sequence
+          ? (f.end >= f.start ? p.sequence.slice(f.start - 1, f.end) : p.sequence.slice(f.start - 1) + p.sequence.slice(0, f.end))
+          : "";
+        const aa = bases && bases.length % 3 === 0 ? translate(bases) : "";
+        return (
+          <Column gap={3}>
+            <Row gap={6}>
+              <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: featureColor(f, ink().dark) }} />
+              <Text weight="semibold" text={f.name} />
+            </Row>
+            <Text size="sm" tone="muted" text={featureLine(f, p.length)} />
+            {bases ? <Text size="sm" tone="muted" text={`GC ${(gcShare(bases) * 100).toFixed(1)}%${bases.length <= 60 ? ` \u00b7 Tm ${meltingTemp(bases).toFixed(1)} \u00b0C` : ""}`} /> : null}
+            {aa ? <Text size="sm" mono text={aa.length > 120 ? `${aa.slice(0, 120)}\u2026` : aa} /> : null}
+            {bases && bases.length <= 90 ? <Text size="sm" mono tone="muted" text={bases} /> : null}
+          </Column>
+        );
+      }}
+    </Column>
+  );
+}
+
+function Features(props: { plasmid: Plasmid }) {
+  const p = props.plasmid;
+  return (
+    <Column gap={2}>
+      <PanelText size="sm" tone="muted" text={t("workbench.features")} />
+      {p.features.map((f, i) => (
+        <PickRow
+          label={f.name}
+          color={featureColor(f, ink().dark)}
+          on={() => selected() === i}
+          testID={`feature-${i}`}
+          onPress={() => selected.set(selected() === i ? -1 : i)}
+        />
+      ))}
+      {p.features.length ? null : <PanelText size="sm" tone="muted" text={t("workbench.noFeatures")} />}
+    </Column>
+  );
+}
+
+function Middle(props: { plasmid: Plasmid }) {
+  const p = props.plasmid;
+  return (
+    <Column gap={8}>
+      <Row gap={8}>
+        <Text weight="semibold" text={p.name} />
+        <Text size="sm" tone="muted" text={plasmidSummary(p)} />
+      </Row>
+      <Row gap={6}>
+        <Tab label={t("workbench.map")} on={() => tab() === "map"} onPress={() => tab.set("map")} testID="tab-map" />
+        <Tab
+          label={t("workbench.sequence")}
+          on={() => tab() === "sequence" && !!p.sequence}
+          disabled={!p.sequence}
+          onPress={() => tab.set("sequence")}
+          testID="tab-sequence"
+        />
+        <Button variant="ghost" label={t("workbench.openNote")} onPress={() => { const c = current(); if (c) void bg.open(c); }} testID="open-note" />
+      </Row>
+      {() => {
+        if (tab() === "map" || !p.sequence) return <MapCanvas plasmid={p} selected={selected} />;
+        return <SequenceBody m={buildModel(p, { ...SEQUENCE_OPTIONS, plasmid: p.name })} feature={selected} />;
+      }}
+    </Column>
+  );
+}
+
+function Workbench() {
+  return (
+    <View class="flex-1 flex-row bg-background">
+      <View class="shrink-0 gap-2 p-3 border-r border-border" style={{ width: 190 }}>
+        <Sidebar />
+      </View>
+      <View class="flex-1 p-4" style={{ minWidth: 0 }}>
+        {() => {
+          const r = loaded();
+          const p = plasmid();
+          if (!notes()) return <PanelText tone="muted" text={t("workbench.loading")} />;
+          if (!notes()!.length) return <Empty title={t("workbench.noPlasmids")} text={t("workbench.noPlasmidsHelp")} />;
+          if (!r) return <PanelText tone="muted" text={t("workbench.loading")} />;
+          if (!p) return <Empty title={t("workbench.unreadable")} text={r.error ?? t("workbench.noPlasmidBlock")} />;
+          return <Middle plasmid={p} />;
+        }}
+      </View>
+      <View class="shrink-0 gap-4 p-3 border-l border-border" style={{ width: 240 }}>
+        {() => {
+          const p = plasmid();
+          return p ? [<Properties plasmid={p} />, <Features plasmid={p} />] : null;
+        }}
+      </View>
+    </View>
+  );
+}
+
+mount(Workbench);

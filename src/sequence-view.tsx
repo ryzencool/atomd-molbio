@@ -3,7 +3,7 @@
 // reading frames, features, ORFs and a GC track. A drag selects bases, a
 // press on a feature selects it; the line under the rows says what is
 // selected or under the pointer.
-import { Canvas, computed, signal, View, type Accessor, type CanvasRenderingContext2D } from "nsh";
+import { Canvas, computed, effect, signal, untracked, View, type Accessor, type CanvasRenderingContext2D, type Signal } from "nsh";
 import { readFile, resource, queryFiles, t } from "atomd";
 import { Button, Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
@@ -40,7 +40,7 @@ type Model = {
   gc: Float32Array | null;
 };
 
-function buildModel(p: Plasmid, options: SequenceOptions): Model {
+export function buildModel(p: Plasmid, options: SequenceOptions): Model {
   const seq = p.sequence!;
   const [from, to] = options.range
     ? [Math.max(1, Math.min(options.range[0], p.length)), Math.max(1, Math.min(options.range[1], p.length))]
@@ -295,7 +295,7 @@ type Ui = {
   press(g: RowGeom, x: number, y: number, clicks: number): void;
 };
 
-function SequenceBody(props: { m: Model }) {
+export function SequenceBody(props: { m: Model; feature?: Signal<number> }) {
   const { m } = props;
   const width = signal(0);
   const pages = signal(1);
@@ -324,13 +324,28 @@ function SequenceBody(props: { m: Model }) {
       if (f >= 0) {
         const feat = m.features[f];
         sel.set(feat.end >= feat.start ? [feat.start, feat.end] : [feat.start, m.p.length]);
+        props.feature?.set(f < m.orfFrom ? f : -1);
       } else if (clicks === 2) {
         sel.set([m.from, m.to]);
+        props.feature?.set(-1);
       } else {
         sel.set(null);
+        props.feature?.set(-1);
       }
     },
   };
+
+  // A feature picked elsewhere (a workbench's list, its map) selects its
+  // bases here.
+  if (props.feature) {
+    const outside = props.feature;
+    effect(() => {
+      const i = outside();
+      if (i < 0 || i >= m.orfFrom) return;
+      const f = m.features[i];
+      untracked(() => sel.set(f.end >= f.start ? [f.start, f.end] : [f.start, m.p.length]));
+    });
+  }
 
   const rows = computed(() => {
     const w = width();

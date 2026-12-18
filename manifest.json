@@ -49,6 +49,24 @@
         "title": "%cmd.exportFasta%",
         "when": "noteOpen"
       }
+    ],
+    "views": [
+      {
+        "id": "workbench",
+        "title": "%workbench.title%",
+        "icon": "icons/molbio.svg",
+        "kind": "app",
+        "entry": "panels/workbench/bundle.js",
+        "source": "panels/Workbench.tsx"
+      }
+    ],
+    "ribbon": [
+      {
+        "id": "workbench",
+        "icon": "icons/molbio.svg",
+        "title": "%workbench.title%",
+        "view": "workbench"
+      }
     ]
   },
   "grants": {
