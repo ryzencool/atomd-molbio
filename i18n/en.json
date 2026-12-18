@@ -6,5 +6,18 @@
   "features": "%{count} features",
   "bp": "%{count} bp",
   "circular": "circular",
-  "linear": "linear"
+  "linear": "linear",
+  "sequence.title": "Sequence",
+  "seq.error": "Sequence block: %{message}",
+  "seq.loading": "Reading the plasmid…",
+  "seq.noSource": "can't read %{path}",
+  "seq.notIn": "%{path} has no plasmid called %{name}",
+  "seq.ambiguous": "more than one note is called %{name}; add source: with its path",
+  "seq.notFound": "no plasmid called %{name}; add source: with its note's path",
+  "seq.noBases": "%{name} has no sequence: add sequence: to its plasmid block",
+  "seq.selected": "Selected",
+  "seq.position": "Base %{n}",
+  "seq.more": "Show %{count} more rows",
+  "seq.hint": "Drag to select bases; press a feature to select it",
+  "seq.untitled": "Sequence"
 }

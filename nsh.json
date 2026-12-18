@@ -10,6 +10,7 @@
       "atomd.panel.post",
       "atomd.ui.setBlockState",
       "atomd.vault.files",
+      "atomd.vault.read",
       "atomd.vault.tags",
       "atomd.workspace.open"
     ]

@@ -16,8 +16,18 @@
       {
         "id": "plasmid",
         "title": "%plasmid.title%",
-        "surfaces": ["note"],
+        "surfaces": [
+          "note"
+        ],
         "component": "PlasmidMap"
+      },
+      {
+        "id": "sequence",
+        "title": "%sequence.title%",
+        "surfaces": [
+          "note"
+        ],
+        "component": "SequenceView"
       }
     ]
   },

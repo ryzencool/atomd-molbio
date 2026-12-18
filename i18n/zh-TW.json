@@ -6,5 +6,18 @@
   "features": "%{count} 個特徵",
   "bp": "%{count} bp",
   "circular": "環狀",
-  "linear": "線性"
+  "linear": "線性",
+  "sequence.title": "序列",
+  "seq.error": "序列區塊：%{message}",
+  "seq.loading": "正在讀取質體…",
+  "seq.noSource": "讀不到 %{path}",
+  "seq.notIn": "%{path} 裡沒有叫 %{name} 的質體",
+  "seq.ambiguous": "有多篇筆記叫 %{name}，請用 source: 寫明路徑",
+  "seq.notFound": "找不到叫 %{name} 的質體，請用 source: 寫明所在筆記的路徑",
+  "seq.noBases": "%{name} 沒有序列：在它的 plasmid 區塊裡加上 sequence:",
+  "seq.selected": "已選",
+  "seq.position": "第 %{n} 位",
+  "seq.more": "再顯示 %{count} 行",
+  "seq.hint": "拖曳選取鹼基，點特徵可選取整段",
+  "seq.untitled": "序列"
 }

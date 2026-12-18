@@ -4,8 +4,16 @@ A molecular biology workbench for atomd, ported from
 [obsidian-molbio](https://github.com/jvogan/obsidian-molbio) (MIT). Plasmids,
 sequences and experiments stay plain Markdown in your vault.
 
-Now: a `plasmid` code block draws an interactive circular or linear map
-(hover names a feature, a press selects it, a drag turns a circular map).
+Now:
+
+- `plasmid` blocks draw an interactive circular or linear map (hover names
+  a feature, a press selects it, a drag turns a circular map).
+- `sequence` blocks show a plasmid's bases with the complement, reading
+  frames (`translation: +1` … `6frame`), features, ORFs (`orfs: true`) and
+  GC (`gc: true`); `plasmid:` names it, `source:` gives its note (`.` for
+  this one), `range: 396..454` shows part of it. A block of bases alone
+  shows them as they are. Drag to select bases: length, GC, Tm and the
+  translation of what is selected.
 
 ````markdown
 ```plasmid

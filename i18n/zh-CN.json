@@ -6,5 +6,18 @@
   "features": "%{count} 个特征",
   "bp": "%{count} bp",
   "circular": "环状",
-  "linear": "线性"
+  "linear": "线性",
+  "sequence.title": "序列",
+  "seq.error": "序列块：%{message}",
+  "seq.loading": "正在读取质粒…",
+  "seq.noSource": "读不到 %{path}",
+  "seq.notIn": "%{path} 里没有叫 %{name} 的质粒",
+  "seq.ambiguous": "有多篇笔记叫 %{name}，请用 source: 写明路径",
+  "seq.notFound": "找不到叫 %{name} 的质粒，请用 source: 写明所在笔记的路径",
+  "seq.noBases": "%{name} 没有序列：在它的 plasmid 块里加上 sequence:",
+  "seq.selected": "已选",
+  "seq.position": "第 %{n} 位",
+  "seq.more": "再显示 %{count} 行",
+  "seq.hint": "拖动选择碱基，点特征可选中整段",
+  "seq.untitled": "序列"
 }
