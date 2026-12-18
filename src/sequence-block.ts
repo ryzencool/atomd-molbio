@@ -111,10 +111,15 @@ export function plasmidBlocks(text: string): string[] {
 export type BlockSpan = { body: string; indent: string; from: number; to: number };
 
 export function plasmidBlockSpans(text: string): BlockSpan[] {
+  return blockSpans(text, "plasmid");
+}
+
+/** The fenced blocks of one language in a note's text. */
+export function blockSpans(text: string, language: string): BlockSpan[] {
   const out: BlockSpan[] = [];
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    const m = /^(\s*)(`{3,}|~{3,})\s*plasmid\s*$/.exec(lines[i]);
+    const m = new RegExp(`^(\\s*)(\`{3,}|~{3,})\\s*${language}\\s*$`).exec(lines[i]);
     if (!m) continue;
     const fence = m[2];
     const body: string[] = [];

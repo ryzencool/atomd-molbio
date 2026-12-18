@@ -20,7 +20,7 @@ Two parts:
 | 7 | Primer design, PCR | both | done |
 | 8 | Cloning: Golden Gate, Gibson (overlap primers), ligation, Gateway | both | done |
 | 9 | Alignment: pairwise, MSA, `alignment` block, Sanger AB1 traces | both | done |
-| 10 | Notebook, plasmid and primer libraries, inventory, freezer and plate maps, home, project sidebar | background | |
+| 10 | Notebook, plasmid and primer libraries, inventory, freezer and plate maps, home, project sidebar | both | done |
 | 11 | NCBI and Addgene fetch, codon optimization, CRISPR guides, BLAST | background | |
 | 12 | PNG, SVG, CSV export; custom enzymes, features, templates, themes | both | |
 | 13 | Agents: the MolBio MCP server's tools through atomd's agent | background | |

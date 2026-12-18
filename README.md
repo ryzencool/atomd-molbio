@@ -58,6 +58,38 @@ features:
   up against it and the bases that differ are marked. **Import a Sanger
   trace…** makes a note for one.
 
+- `plate` blocks draw a plate, a rack or a freezer box — 6 to 384 wells,
+  or a square box like 9 × 9 — and what is in each well. Point at a well
+  to read it, press to keep it shown, and a well with a `link:` opens the
+  note it stands for.
+
+````markdown
+```plate
+name: Freezer box 3
+format: 96
+wells:
+  A1: pUC19 clone 1
+  A2:
+    label: pET28a-GFP
+    note: glycerol stock
+    colour: green
+    link: "[[Plasmids/pET28a]]"
+```
+````
+
+- The **library** (the second ribbon button) is everything MolBio knows the
+  vault holds: plasmids, the primers written in note tables, traces, boxes
+  and the notebook, with the folders they are filed under as projects on
+  the left and one search across the lot. Its home counts them and keeps
+  the import buttons to hand.
+- A **lab notebook**: one note a day under `Notebook/`, and a line written
+  into it for everything MolBio does — what was imported, what was
+  annotated, the primers designed, the molecules made, the traces read.
+  **Today's notebook entry** opens it; the library writes a line of your
+  own into it.
+- **New plate or freezer box** makes a box note with a `plate` block ready
+  to fill in.
+
 Commands: **Import a sequence file…** reads a GenBank or FASTA file in
 the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as

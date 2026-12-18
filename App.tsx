@@ -14,9 +14,13 @@ import { addFeatures, freeName, plasmidNote } from "./src/note";
 import { parsePlasmid, type Plasmid } from "./src/plasmid";
 import type { Pair } from "./src/primer";
 import { plasmidBlocks, plasmidBlockSpans, replaceBlock } from "./src/sequence-block";
+import { addToLog, entryPath, freshEntry, logLine } from "./src/notebook";
+import { platesIn, primerRows, type Entry, type PrimerRow } from "./src/inventory";
+import type { Plate } from "./src/plate";
 
 const SEQUENCE_EXTS = ["gb", "gbk", "genbank", "ape", "fa", "fasta", "fna", "fsa", "seq", "txt"];
 const FOLDER = "Plasmids";
+const BOXES = "Boxes";
 
 type Imported = { plasmid: Plasmid; definition?: string; accession?: string };
 
@@ -52,6 +56,136 @@ async function namesIn(folder: string): Promise<Set<string>> {
   return taken;
 }
 
+/** Today's notebook entry, made if this is the first thing written today. */
+async function todaysEntry(when: Date): Promise<{ path: string; text: string; fresh: boolean }> {
+  const path = entryPath(when);
+  try {
+    const file = await readFile(path) as { text?: string };
+    if (typeof file.text === "string") return { path, text: file.text, fresh: false };
+  } catch {
+    // Not there yet.
+  }
+  return { path, text: freshEntry(when, { log: t("notebook.log"), notes: t("notebook.notes") }), fresh: true };
+}
+
+/** Writes a line into today's notebook: what was done, and what it touched. */
+async function log(what: string, links: string[] = []): Promise<void> {
+  try {
+    const when = new Date();
+    const entry = await todaysEntry(when);
+    const text = addToLog(entry.text, logLine(when, what, links), t("notebook.log"));
+    if (entry.fresh) await createFile(entry.path, { text });
+    else await writeFile(entry.path, { text });
+  } catch {
+    // The notebook is a courtesy; never let it undo the work itself.
+  }
+}
+
+/** Opens today's entry, making it when it isn't there. */
+async function openNotebook(): Promise<void> {
+  const entry = await todaysEntry(new Date());
+  if (entry.fresh) await createFile(entry.path, { text: entry.text });
+  await openFile(entry.path);
+}
+
+/** Writes a fresh plate or freezer box as a note of its own. */
+async function newBox(): Promise<void> {
+  const name = await prompt(t("box.newTitle"), { placeholder: t("box.newPlaceholder"), confirmLabel: t("box.newConfirm") }) as string | null;
+  if (!name || !name.trim()) return;
+  const format = await pick(
+    [
+      { id: "96", label: t("box.f96") },
+      { id: "384", label: t("box.f384") },
+      { id: "81", label: t("box.f81") },
+      { id: "100", label: t("box.f100") },
+      { id: "24", label: t("box.f24") },
+    ],
+    { title: t("box.pickFormat") },
+  );
+  if (!format) return;
+  const taken = await namesIn(BOXES);
+  const free = freeName(name.trim(), taken);
+  const path = `${BOXES}/${free}.md`;
+  const text = [
+    "---",
+    "molbio-kind: box",
+    `name: ${JSON.stringify(free)}`,
+    "tags:",
+    "  - box",
+    "---",
+    "",
+    `# ${free}`,
+    "",
+    "```plate",
+    `name: ${JSON.stringify(free)}`,
+    `format: ${format}`,
+    "wells:",
+    "  A1:",
+    `    label: ${t("box.sampleLabel")}`,
+    "    note: -80 \u00b0C",
+    "```",
+    "",
+  ].join("\n");
+  await createFile(path, { text });
+  await openFile(path);
+  await log(t("box.logged", { name: free }), [path]);
+}
+
+/** What the library shows: the notes MolBio knows, and the primers and
+ * boxes written inside them. Reading is capped, so a large vault stays
+ * quick; the index alone carries the list. */
+async function inventory(): Promise<{
+  entries: Entry[];
+  primers: { path: string; name: string; rows: PrimerRow[] }[];
+  boxes: { path: string; name: string; plates: Plate[] }[];
+}> {
+  const entries: Entry[] = [];
+  for await (const row of eachFile({
+    where: { field: "markdown", value: true },
+    select: ["path", "basename", "folder", "tags", "frontmatter"],
+    limit: 4000,
+  })) {
+    const front = (row.frontmatter ?? {}) as Record<string, unknown>;
+    const tags = row.tags ?? [];
+    const said = String(front["molbio-kind"] ?? front.type ?? "");
+    let kind: Entry["kind"] | null = null;
+    if (said === "plasmid" || said === "trace" || said === "notebook" || said === "box") kind = said;
+    else if (tags.includes("plasmid")) kind = "plasmid";
+    else if (tags.includes("trace")) kind = "trace";
+    else if (tags.includes("notebook")) kind = "notebook";
+    else if (tags.includes("box") || tags.includes("plate")) kind = "box";
+    else if (tags.includes("primer")) kind = "note";
+    if (!kind) continue;
+    const length = front.length ?? front.calls;
+    entries.push({
+      path: row.path,
+      name: typeof front.name === "string" && front.name ? front.name : row.basename ?? row.path,
+      folder: row.folder ?? "",
+      kind,
+      size: typeof length === "number" ? length : null,
+      tags,
+    });
+  }
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+
+  const primers: { path: string; name: string; rows: PrimerRow[] }[] = [];
+  const boxes: { path: string; name: string; plates: Plate[] }[] = [];
+  const toRead = entries.filter((e) => e.kind !== "notebook").slice(0, 150);
+  for (const entry of toRead) {
+    let text: string;
+    try {
+      text = ((await readFile(entry.path)) as { text?: string }).text ?? "";
+    } catch {
+      continue;
+    }
+    const rows = primerRows(text);
+    if (rows.length) primers.push({ path: entry.path, name: entry.name, rows });
+    const plates = platesIn(text);
+    if (plates.length) boxes.push({ path: entry.path, name: entry.name, plates });
+  }
+  return { entries, primers, boxes };
+}
+
 /** Writes a note for each plasmid and opens the first. */
 async function saveImported(records: Imported[], from?: string): Promise<void> {
   const taken = await namesIn(FOLDER);
@@ -65,6 +199,7 @@ async function saveImported(records: Imported[], from?: string): Promise<void> {
   }
   if (!made.length) return;
   await openFile(made[0]);
+  await log(t("notebook.imported", { count: made.length, from: from ?? t("notebook.fromText") }), made);
   notify(made.length === 1 ? t("import.made", { name: made[0] }) : t("import.madeMany", { count: made.length }));
 }
 
@@ -125,6 +260,7 @@ async function annotateNote(path: string | null): Promise<number> {
   }
   if (!added) { notify(t("annotate.nothing")); return 0; }
   await writeFile(path, { text: out });
+  await log(t("notebook.annotated", { count: added }), [path]);
   notify(t("annotate.added", { count: added }));
   return added;
 }
@@ -169,6 +305,7 @@ async function savePrimers(path: string, target: string, pair: Pair): Promise<vo
     ];
   }
   await writeFile(path, { text: out.join("\n") });
+  await log(t("notebook.primers", { name: target, forward: pair.forward.sequence, reverse: pair.reverse.sequence }), [path]);
   notify(t("primers.saved", { name: target }));
 }
 
@@ -236,6 +373,7 @@ async function importTrace(): Promise<void> {
   ].filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n");
   await createFile(out, { text });
   await openFile(out);
+  await log(t("notebook.trace", { name, calls: trace.bases.length }), [out, path]);
   notify(t("import.made", { name: out }));
 }
 
@@ -253,6 +391,7 @@ async function saveProduct(name: string, sequence: string, circular: boolean): P
   };
   await createFile(path, { text: plasmidNote(plasmid, { definition: t("clone.madeBy", { name }) }) });
   await openFile(path);
+  await log(t("notebook.cloned", { name: free, length: sequence.length }), [path]);
   notify(t("clone.saved", { name: free }));
   return path;
 }
@@ -330,6 +469,18 @@ export const api = serve({
   /** The workbench's Clone tab, writing what a reaction made. */
   saveProduct: (args: { name: string; sequence: string; circular: boolean }) =>
     saveProduct(args.name, args.sequence, args.circular),
+  /** The library's list of what the vault holds. */
+  inventory: () => inventory(),
+  /** The library's Notebook tab, opening today's entry. */
+  notebook: () => openNotebook(),
+  /** A line the library writes into today's entry. */
+  note: (args: { what: string; links?: string[] }) => log(args.what, args.links ?? []),
+  /** The library's New box button. */
+  newBox: () => newBox(),
+  /** The library's buttons for bringing sequences in. */
+  importFile: () => importFromVault(),
+  importText: () => importFromText(),
+  importTrace: () => importTrace(),
 });
 
 // The workbench reads again when a note changes.
@@ -344,7 +495,10 @@ onCommand((id, context) => {
       case "export-fasta": return exportAs("fasta", context.path);
       case "annotate": { await annotateNote(context.path); return; }
       case "import-trace": return importTrace();
+      case "notebook": return openNotebook();
+      case "new-box": return newBox();
       case "workbench": return;
+      case "library": return;
     }
   };
   run().catch((e: unknown) => notify(t("failed", { message: e instanceof Error ? e.message : String(e) })));

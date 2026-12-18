@@ -44,6 +44,14 @@
           "note"
         ],
         "component": "TraceView"
+      },
+      {
+        "id": "plate",
+        "title": "%plate.title%",
+        "surfaces": [
+          "note"
+        ],
+        "component": "PlateView"
       }
     ],
     "commands": [
@@ -73,6 +81,14 @@
         "id": "export-fasta",
         "title": "%cmd.exportFasta%",
         "when": "noteOpen"
+      },
+      {
+        "id": "notebook",
+        "title": "%cmd.notebook%"
+      },
+      {
+        "id": "new-box",
+        "title": "%cmd.newBox%"
       }
     ],
     "views": [
@@ -83,6 +99,14 @@
         "kind": "app",
         "entry": "panels/workbench/bundle.js",
         "source": "panels/Workbench.tsx"
+      },
+      {
+        "id": "library",
+        "title": "%library.title%",
+        "icon": "icons/molbio.svg",
+        "kind": "app",
+        "entry": "panels/library/bundle.js",
+        "source": "panels/Library.tsx"
       }
     ],
     "ribbon": [
@@ -91,6 +115,12 @@
         "icon": "icons/molbio.svg",
         "title": "%workbench.title%",
         "view": "workbench"
+      },
+      {
+        "id": "library",
+        "icon": "icons/molbio.svg",
+        "title": "%library.title%",
+        "view": "library"
       }
     ]
   },
