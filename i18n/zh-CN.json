@@ -98,5 +98,21 @@
   "clone.cassette": "换进 %{n} bp，换出 %{m} bp",
   "clone.save": "存成笔记",
   "clone.saved": "已写入 %{name}",
-  "clone.madeBy": "由 MolBio 从 %{name} 做出。"
+  "clone.madeBy": "由 MolBio 从 %{name} 做出。",
+  "alignment.title": "比对",
+  "align.consensus": "一致",
+  "align.rows": "%{count} 条序列",
+  "align.columns": "列",
+  "align.agree": "完全一致",
+  "align.working": "正在比对…",
+  "align.notFound": "找不到叫 %{name} 的质粒",
+  "trace.title": "测序图",
+  "trace.reading": "正在读测序文件…",
+  "trace.noFile": "找不到文件 %{path}",
+  "trace.nothingToShow": "这段读数里没有可显示的",
+  "trace.calls": "%{count} 个碱基",
+  "trace.match": "与质粒一致",
+  "cmd.importTrace": "导入测序文件…",
+  "trace.noTraces": "仓库里没有 .ab1 文件",
+  "trace.pickTitle": "选一个测序文件"
 }

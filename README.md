@@ -50,6 +50,14 @@ features:
   would take, and **Gateway** LR/BP by the att cores. What comes out can
   be written as a plasmid note of its own.
 
+- `alignment` blocks line sequences up — plasmids in the vault, bases
+  written in the block, or FASTA pasted straight in — and mark the
+  columns they disagree on under a consensus line.
+- `trace` blocks draw a Sanger chromatogram from an `.ab1` file in the
+  vault, with the poor calls shaded; name a plasmid and the read is lined
+  up against it and the bases that differ are marked. **Import a Sanger
+  trace…** makes a note for one.
+
 Commands: **Import a sequence file…** reads a GenBank or FASTA file in
 the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as

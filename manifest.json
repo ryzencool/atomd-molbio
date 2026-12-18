@@ -28,6 +28,22 @@
           "note"
         ],
         "component": "SequenceView"
+      },
+      {
+        "id": "alignment",
+        "title": "%alignment.title%",
+        "surfaces": [
+          "note"
+        ],
+        "component": "AlignmentView"
+      },
+      {
+        "id": "trace",
+        "title": "%trace.title%",
+        "surfaces": [
+          "note"
+        ],
+        "component": "TraceView"
       }
     ],
     "commands": [
@@ -38,6 +54,10 @@
       {
         "id": "import-text",
         "title": "%cmd.importText%"
+      },
+      {
+        "id": "import-trace",
+        "title": "%cmd.importTrace%"
       },
       {
         "id": "annotate",

@@ -8,6 +8,7 @@ import {
 } from "atomd";
 import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
 import { parseGenBank, writeGenBank } from "./src/genbank";
+import { goodRange, parseAb1 } from "./src/ab1";
 import { annotate, newFeatures } from "./src/library";
 import { addFeatures, freeName, plasmidNote } from "./src/note";
 import { parsePlasmid, type Plasmid } from "./src/plasmid";
@@ -171,6 +172,73 @@ async function savePrimers(path: string, target: string, pair: Pair): Promise<vo
   notify(t("primers.saved", { name: target }));
 }
 
+/** Reads an .ab1 trace in the vault into a note: the read it called, and a
+ * block that draws its chromatogram. */
+async function importTrace(): Promise<void> {
+  const items: { id: string; label: string; detail?: string }[] = [];
+  for await (const row of eachFile({ select: ["path", "name", "ext", "folder"], limit: 5000 })) {
+    if (row.ext && ["ab1", "abi", "fsa"].includes(row.ext)) {
+      items.push({ id: row.path, label: row.name ?? row.path, detail: row.folder || undefined });
+    }
+  }
+  if (!items.length) { notify(t("trace.noTraces")); return; }
+  const path = await pick(items, { title: t("trace.pickTitle"), placeholder: t("import.pickPlaceholder") });
+  if (!path) return;
+  let data = "";
+  try {
+    data = ((await readFile(path, "base64")) as { data?: string }).data ?? "";
+  } catch {
+    notify(t("trace.noFile", { path }));
+    return;
+  }
+  const trace = parseAb1(data);
+  if ("error" in trace) { notify(t("import.failed", { message: trace.error })); return; }
+  const [from, to] = trace.quality.length ? goodRange(trace.quality) : [1, trace.bases.length];
+  const base = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
+  const taken = await namesIn(FOLDER);
+  const name = freeName(trace.sample || base, taken);
+  const out = `${FOLDER}/${name}.md`;
+  const read = trace.bases.slice(Math.max(0, from - 1), to);
+  const text = [
+    "---",
+    "molbio-kind: trace",
+    `name: ${JSON.stringify(name)}`,
+    `trace: ${JSON.stringify(path)}`,
+    `calls: ${trace.bases.length}`,
+    "tags:",
+    "  - trace",
+    "---",
+    "",
+    `# ${name}`,
+    "",
+    trace.machine ? `Read on ${trace.machine}.` : "",
+    "",
+    "```trace",
+    `file: ${JSON.stringify(path)}`,
+    "trim: true",
+    "```",
+    "",
+    "## Read",
+    "",
+    "```sequence",
+    `plasmid: ${JSON.stringify(name)}`,
+    "wrap: 60",
+    "```",
+    "",
+    "```plasmid",
+    `name: ${JSON.stringify(name)}`,
+    `length: ${read.length}`,
+    "topology: linear",
+    "sequence: |",
+    ...Array.from({ length: Math.ceil(read.length / 70) }, (_, i) => `  ${read.slice(i * 70, i * 70 + 70)}`),
+    "```",
+    "",
+  ].filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n");
+  await createFile(out, { text });
+  await openFile(out);
+  notify(t("import.made", { name: out }));
+}
+
 /** Writes a molecule a cloning reaction made as a plasmid note of its own. */
 async function saveProduct(name: string, sequence: string, circular: boolean): Promise<string> {
   const taken = await namesIn(FOLDER);
@@ -275,6 +343,7 @@ onCommand((id, context) => {
       case "export-genbank": return exportAs("genbank", context.path);
       case "export-fasta": return exportAs("fasta", context.path);
       case "annotate": { await annotateNote(context.path); return; }
+      case "import-trace": return importTrace();
       case "workbench": return;
     }
   };

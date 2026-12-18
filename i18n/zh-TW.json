@@ -98,5 +98,21 @@
   "clone.cassette": "換進 %{n} bp，換出 %{m} bp",
   "clone.save": "存成筆記",
   "clone.saved": "已寫入 %{name}",
-  "clone.madeBy": "由 MolBio 從 %{name} 做出。"
+  "clone.madeBy": "由 MolBio 從 %{name} 做出。",
+  "alignment.title": "比對",
+  "align.consensus": "一致",
+  "align.rows": "%{count} 條序列",
+  "align.columns": "欄",
+  "align.agree": "完全一致",
+  "align.working": "正在比對…",
+  "align.notFound": "找不到叫 %{name} 的質體",
+  "trace.title": "定序圖",
+  "trace.reading": "正在讀定序檔…",
+  "trace.noFile": "找不到檔案 %{path}",
+  "trace.nothingToShow": "這段讀數沒有可顯示的",
+  "trace.calls": "%{count} 個鹼基",
+  "trace.match": "與質體一致",
+  "cmd.importTrace": "匯入定序檔…",
+  "trace.noTraces": "倉庫裡沒有 .ab1 檔",
+  "trace.pickTitle": "選一個定序檔"
 }

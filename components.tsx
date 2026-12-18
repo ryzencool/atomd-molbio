@@ -3,5 +3,7 @@
 import { components } from "./atomd/components";
 import { PlasmidMap } from "./src/plasmid-map";
 import { SequenceView } from "./src/sequence-view";
+import { AlignmentView } from "./src/alignment-view";
+import { TraceView } from "./src/trace-view";
 
-export default components({ components: { PlasmidMap, SequenceView } });
+export default components({ components: { PlasmidMap, SequenceView, AlignmentView, TraceView } });
