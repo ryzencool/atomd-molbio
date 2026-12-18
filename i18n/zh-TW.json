@@ -1,0 +1,10 @@
+{
+  "plugin.name": "MolBio",
+  "plugin.description": "筆記裡的質體圖：plasmid 程式碼區塊畫成可互動的環狀或線性圖譜。",
+  "plasmid.title": "質體圖",
+  "error": "質體區塊：%{message}",
+  "features": "%{count} 個特徵",
+  "bp": "%{count} bp",
+  "circular": "環狀",
+  "linear": "線性"
+}

@@ -1,0 +1,10 @@
+{
+  "plugin.name": "MolBio",
+  "plugin.description": "Plasmid maps in notes: a plasmid code block drawn as an interactive circular or linear map.",
+  "plasmid.title": "Plasmid map",
+  "error": "Plasmid block: %{message}",
+  "features": "%{count} features",
+  "bp": "%{count} bp",
+  "circular": "circular",
+  "linear": "linear"
+}

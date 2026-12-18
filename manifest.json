@@ -1,0 +1,32 @@
+{
+  "$schema": "./atomd/manifest.schema.json",
+  "id": "molbio",
+  "name": "MolBio",
+  "version": "0.1.0",
+  "description": "%plugin.description%",
+  "author": "atomd",
+  "api": 1,
+  "minApi": "1.66",
+  "components": {
+    "source": "components.tsx",
+    "entry": "components/components.nshpkg"
+  },
+  "contributes": {
+    "blocks": [
+      {
+        "id": "plasmid",
+        "title": "%plasmid.title%",
+        "surfaces": ["note"],
+        "component": "PlasmidMap"
+      }
+    ]
+  },
+  "grants": {
+    "host": [
+      "atomd.panel.post",
+      "atomd.vault.files",
+      "atomd.vault.tags",
+      "atomd.workspace.open"
+    ]
+  }
+}

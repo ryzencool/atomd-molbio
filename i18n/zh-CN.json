@@ -1,0 +1,10 @@
+{
+  "plugin.name": "MolBio",
+  "plugin.description": "笔记里的质粒图：plasmid 代码块画成可交互的环状或线性图谱。",
+  "plasmid.title": "质粒图",
+  "error": "质粒块：%{message}",
+  "features": "%{count} 个特征",
+  "bp": "%{count} bp",
+  "circular": "环状",
+  "linear": "线性"
+}

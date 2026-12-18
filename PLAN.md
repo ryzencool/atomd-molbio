@@ -1,0 +1,40 @@
+# MolBio for atomd: port plan
+
+Port of [obsidian-molbio](https://github.com/jvogan/obsidian-molbio) (MIT).
+Everything, one piece at a time, in this order. Desktop first; phones later.
+
+Two parts:
+
+- **Components** (`components.tsx`, in atomd's engine, NSH Canvas): blocks in notes.
+- **Background** (`App.tsx`, the sandbox): commands, pages, network, files,
+  compute. Limits there: 500 ms a call, 64 MB, so long jobs go in slices.
+
+| # | Piece | Part | State |
+|---|---|---|---|
+| 1 | `plasmid` block: circular and linear maps, hover, select, drag to turn | components | done |
+| 2 | Sequence core (IUPAC, reverse complement, translation, ORFs, GC) and the `sequence` block (bases, complement, six frames, feature tracks) | both | |
+| 3 | Restriction enzymes (207), cut sites on maps and sequences, digest, gel | both | |
+| 4 | Import and export: GenBank, FASTA, SnapGene `.dna`; "Start with a sequence" | background | |
+| 5 | Molecular workbench page: Map, Sequence, Properties side by side | background | |
+| 6 | Auto-annotate from the feature library | background | |
+| 7 | Primer design, PCR | both | |
+| 8 | Cloning: Golden Gate, Gibson (overlap primers), ligation, Gateway | both | |
+| 9 | Alignment: pairwise, MSA, `alignment` block, Sanger AB1 traces | both | |
+| 10 | Notebook, plasmid and primer libraries, inventory, freezer and plate maps, home, project sidebar | background | |
+| 11 | NCBI and Addgene fetch, codon optimization, CRISPR guides, BLAST | background | |
+| 12 | PNG, SVG, CSV export; custom enzymes, features, templates, themes | both | |
+| 13 | Agents: the MolBio MCP server's tools through atomd's agent | background | |
+| 14 | 3D protein structures | — | blocked: no WebGL in atomd |
+
+## Developing
+
+```sh
+export ATOMD_BUILD=../../atomd/target/debug/atomd-build   # has --extension
+atomd plugin build . --out /tmp/molbio-built
+cp /tmp/molbio-built/components/components.js /tmp/molbio-ext/components.js
+# once: /tmp/molbio-ext/nsh.json {"id": "molbio.components", "entry": "components.js", ...}
+cd ../../atomd && ATOMD_CONFIG=/tmp/molbio-config ATOMD_VAULT=/tmp/molbio-vault \
+  nsh run desktop --extension /tmp/molbio-ext
+```
+
+Cmd+R in the app picks up a rebuilt part.
