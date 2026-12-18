@@ -4,6 +4,12 @@ A molecular biology workbench for atomd, ported from
 [obsidian-molbio](https://github.com/jvogan/obsidian-molbio) (MIT). Plasmids,
 sequences and experiments stay plain Markdown in your vault.
 
+Needs atomd 1.12 or later, on macOS, Windows or Linux: the maps, sequences,
+alignments, traces, plates and structures are drawn by a part that runs in
+atomd's own engine, which the desktop loads at startup — so restart atomd
+once after installing. The workbench, the library, the commands and the
+twelve tools atomd's AI can call work on the phone as well.
+
 Now:
 
 - `plasmid` blocks draw an interactive circular or linear map (hover names

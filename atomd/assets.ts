@@ -2,6 +2,7 @@
 // `atomd plugin check --fix` rewrite it. The background entry imports
 // it so `nsh publish` packages these files with the plugin.
 import "../manifest.json?url";
+import "../icon.svg?url";
 import "../i18n/en.json?url";
 import "../i18n/zh-CN.json?url";
 import "../i18n/zh-TW.json?url";

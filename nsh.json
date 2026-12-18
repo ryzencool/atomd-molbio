@@ -1,7 +1,7 @@
 {
   "name": "molbio",
   "id": "dev.atomd.plugin.molbio",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "build": 1,
   "entry": "App.tsx",
   "theme": "atomd/theme.json",

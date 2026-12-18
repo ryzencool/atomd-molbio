@@ -18,6 +18,13 @@ env:
   # The NSH runtime atomd embeds. A newer CLI stamps packages that older
   # atomd builds refuse to load.
   NSH_VERSION: v0.10.0
+  # atomd's own build tool, which builds the components part (the code that
+  # draws in atomd's engine). Pinned by version and digest, as the plugin
+  # registry pins it.
+  ATOMD_BUILD_VERSION: 0.2.0
+  ATOMD_BUILD_SHA256: 0610aefbfc4460f81d7cbf709ffa8308663f244baebd545fcd4a3cc8311f7b13
+  # The app a components part is an extension of.
+  ATOMD_APP_ID: com.shanks.atomd
 
 jobs:
   plugin:
@@ -46,6 +53,18 @@ jobs:
           installed=$("$HOME/.nsh/bin/nsh" --version | cut -d ' ' -f 2)
           test "$installed" = "${NSH_VERSION#v}"
 
+      - name: Install atomd-build
+        run: |
+          file="atomd-build-${ATOMD_BUILD_VERSION}-linux-x86_64.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$file" \
+            "https://github.com/ryzencool/atomd/releases/download/atomd-build-v${ATOMD_BUILD_VERSION}/$file"
+          echo "$ATOMD_BUILD_SHA256  $RUNNER_TEMP/$file" | sha256sum -c -
+          unzip -q -d "$RUNNER_TEMP/atomd-build" "$RUNNER_TEMP/$file"
+          tool=$(find "$RUNNER_TEMP/atomd-build" -type f -name atomd-build | head -1)
+          chmod +x "$tool"
+          echo "ATOMD_BUILD=$tool" >> "$GITHUB_ENV"
+          "$tool" version
+
       - name: Build the panels
         shell: bash
         run: |
@@ -59,8 +78,18 @@ jobs:
               fi
             done
 
+      - name: Build the components part
+        shell: bash
+        run: |
+          source=$(jq -r '.components.source // empty' manifest.json)
+          [ -n "$source" ] || { echo "no components part"; exit 0; }
+          entry=$(jq -r .components.entry manifest.json)
+          id=$(jq -r .id manifest.json)
+          "$ATOMD_BUILD" build "./$source" --out "$(dirname "$entry")" \
+            --extension "dev.atomd.plugin.$id.components"
+
       - name: Type check
-        run: nsh check .
+        run: $ATOMD_BUILD check .
 
       - name: Test
         run: nsh test .
@@ -74,6 +103,21 @@ jobs:
           umask 077
           printf '%s' "$KEY" > "$RUNNER_TEMP/release.secret"
           printf '%s' "$CERT" > "$RUNNER_TEMP/release.cert"
+          # The components part first: its own package, signed for its own
+          # id, which atomd hands NSH to load into its engine.
+          entry=$(jq -r '.components.entry // empty' manifest.json)
+          if [ -n "$entry" ]; then
+            id=$(jq -r .id manifest.json)
+            api=$(jq -r '.minApi // empty' manifest.json)
+            nsh publish "$(dirname "$entry")/$(basename "$entry" .nshpkg).js" \
+              --extension --host "$ATOMD_APP_ID" --api "$api" \
+              --id "dev.atomd.plugin.$id.components" \
+              --app-version "$(jq -r .version manifest.json)" \
+              --build "$(jq -r '.build // 1' nsh.json)" \
+              --key "$RUNNER_TEMP/release.secret" --cert "$RUNNER_TEMP/release.cert" \
+              -o components.nshpkg
+            nsh verify components.nshpkg
+          fi
           nsh publish . --key "$RUNNER_TEMP/release.secret" --cert "$RUNNER_TEMP/release.cert" -o plugin.nshpkg
           rm -f "$RUNNER_TEMP/release.secret"
           nsh verify plugin.nshpkg
@@ -83,5 +127,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" manifest.json plugin.nshpkg \
+          files="manifest.json plugin.nshpkg"
+          [ -f components.nshpkg ] && files="$files components.nshpkg"
+          gh release create "$GITHUB_REF_NAME" $files \
             --title "$GITHUB_REF_NAME" --generate-notes

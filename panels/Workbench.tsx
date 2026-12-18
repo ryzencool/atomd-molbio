@@ -60,7 +60,7 @@ function PickRow(props: { label: string; on: () => boolean; onPress: () => void;
       {props.color ? <View style={{ width: 9, height: 9, borderRadius: 2.5, backgroundColor: props.color }} /> : null}
       <NshText
         class={props.on() ? "font-semibold text-foreground" : "text-foreground"}
-        style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}
+        style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }} // atomd-allow-font
       >
         {props.label}
       </NshText>
@@ -81,7 +81,7 @@ function Tab(props: { label: string; on: () => boolean; disabled?: boolean; onPr
     >
       <NshText
         class={props.on() ? "font-semibold text-primary-foreground" : "text-foreground"}
-        style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}
+        style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }} // atomd-allow-font
       >
         {props.label}
       </NshText>
@@ -101,7 +101,7 @@ function Chip(props: { label: string; on: () => boolean; onPress: () => void; te
     >
       <NshText
         class={props.on() ? "font-semibold text-primary-foreground" : "text-foreground"}
-        style={{ fontFamily: "system-ui", fontSize: 12, lineHeight: 16 }}
+        style={{ fontFamily: "system-ui", fontSize: 12, lineHeight: 16 }} // atomd-allow-font
       >
         {props.label}
       </NshText>

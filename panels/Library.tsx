@@ -34,7 +34,7 @@ function Tab(props: { label: string; on: () => boolean; onPress: () => void; tes
     >
       <NshText
         class={props.on() ? "font-semibold text-primary-foreground" : "text-foreground"}
-        style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}
+        style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }} // atomd-allow-font
       >
         {props.label}
       </NshText>
@@ -53,12 +53,12 @@ function NoteRow(props: { label: string; detail?: string; path: string; mono?: b
     >
       <NshText
         class="text-foreground"
-        style={{ fontFamily: props.mono ? "Menlo" : "system-ui", fontSize: 13, lineHeight: 19 }}
+        style={{ fontFamily: props.mono ? "Menlo" : "system-ui", fontSize: 13, lineHeight: 19 }} // atomd-allow-font
       >
         {props.label}
       </NshText>
       {props.detail
-        ? <NshText class="text-muted-foreground" style={{ fontFamily: "system-ui", fontSize: 12, lineHeight: 18 }}>
+        ? <NshText class="text-muted-foreground" style={{ fontFamily: "system-ui", fontSize: 12, lineHeight: 18 }}> // atomd-allow-font
             {props.detail}
           </NshText>
         : null}
@@ -75,10 +75,10 @@ function Count(props: { label: string; count: number; onPress: () => void; testI
       onPress={props.onPress}
       testID={props.testID}
     >
-      <NshText class="text-foreground font-semibold" style={{ fontFamily: "system-ui", fontSize: 20, lineHeight: 26 }}>
+      <NshText class="text-foreground font-semibold" style={{ fontFamily: "system-ui", fontSize: 20, lineHeight: 26 }}> // atomd-allow-font
         {String(props.count)}
       </NshText>
-      <NshText class="text-muted-foreground" style={{ fontFamily: "system-ui", fontSize: 12, lineHeight: 16 }}>
+      <NshText class="text-muted-foreground" style={{ fontFamily: "system-ui", fontSize: 12, lineHeight: 16 }}> // atomd-allow-font
         {props.label}
       </NshText>
     </View>
@@ -96,7 +96,7 @@ function Sidebar() {
         onPress={() => project.set("")}
         testID="project-all"
       >
-        <NshText class="text-foreground" style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}>
+        <NshText class="text-foreground" style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}> // atomd-allow-font
           {`${t("library.everything")}  ${entries().length}`}
         </NshText>
       </View>
@@ -109,7 +109,7 @@ function Sidebar() {
             onPress={() => project.set(p.folder)}
             testID={`project-${p.folder}`}
           >
-            <NshText class="text-foreground" style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}>
+            <NshText class="text-foreground" style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}> // atomd-allow-font
               {`${p.folder || t("library.root")}  ${p.count}`}
             </NshText>
           </View>

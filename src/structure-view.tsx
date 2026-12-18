@@ -13,8 +13,8 @@ import { alpha, ink, Text, type Ink } from "./ui";
 
 // atomd-allow-color: a structure's own conventions, which no theme should
 // repaint — helices warm, sheets cool, coil quiet.
-const FOLD = { helix: "#e5484d", sheet: "#f5a524", coil: "#8b8d98" };
-const CHAIN_COLORS = ["#0091ff", "#30a46c", "#8e4ec6", "#f76b15", "#12a594", "#e93d82"];
+const FOLD = { helix: "#e5484d", sheet: "#f5a524", coil: "#8b8d98" }; // atomd-allow-color
+const CHAIN_COLORS = ["#0091ff", "#30a46c", "#8e4ec6", "#f76b15", "#12a594", "#e93d82"]; // atomd-allow-color
 
 type Options = {
   file: string;

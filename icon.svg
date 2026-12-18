@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="MolBio">
+  <rect width="256" height="256" rx="56" fill="#15303d"/>
+  <circle cx="128" cy="128" r="76" fill="none" stroke="#dbe7ea" stroke-width="11" opacity="0.5"/>
+  <g fill="none" stroke-width="19" stroke-linecap="round">
+    <path d="M 68.7 80.1 A 76 76 0 0 1 188.9 100.5" stroke="#e8a94e"/>
+    <path d="M 196.8 150.6 A 76 76 0 0 1 128.0 204.0" stroke="#5fbfa0"/>
+    <path d="M 78.1 182.4 A 76 76 0 0 1 56.3 108.6" stroke="#6ea8dc"/>
+  </g>
+  <path d="M 128 42 L 128 62" stroke="#15303d" stroke-width="12"/>
+  <circle cx="128" cy="52" r="13" fill="#dbe7ea"/>
+  <circle cx="128" cy="128" r="9" fill="#dbe7ea" opacity="0.5"/>
+</svg>

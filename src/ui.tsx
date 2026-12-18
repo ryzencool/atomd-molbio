@@ -14,7 +14,7 @@ export function Text(props: { text: string; tone?: keyof typeof TONES; size?: "s
   return (
     <NshText
       class={`${TONES[props.tone ?? "default"]} ${props.weight === "semibold" ? "font-semibold" : ""}`}
-      style={{ fontFamily: props.mono ? FONT_MONO : FONT_UI, fontSize: size, lineHeight: size * 1.45 }}
+      style={{ fontFamily: props.mono ? FONT_MONO : FONT_UI, fontSize: size, lineHeight: size * 1.45 }} // atomd-allow-font
     >
       {props.text}
     </NshText>

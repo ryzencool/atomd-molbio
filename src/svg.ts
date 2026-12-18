@@ -8,7 +8,7 @@ import type { Site } from "./digest";
 /** The colours the file carries; a map must read on paper, so these are the
  * light theme's, not the app's tokens. */
 const INK = {
-  fg: "#1f2328", muted: "#57606a", faint: "#8b949e", line: "#d0d7de", bg: "#ffffff",
+  fg: "#1f2328", muted: "#57606a", faint: "#8b949e", line: "#d0d7de", bg: "#ffffff", // atomd-allow-color
 }; // atomd-allow-color
 
 const esc = (text: string) =>

@@ -16,9 +16,9 @@ const MIN_CELL = 11;
 // atomd-allow-color: the names a block may give a well, so a bench's own
 // colour code carries over.
 const NAMED: Record<string, string> = {
-  red: "#e5484d", orange: "#f76b15", yellow: "#ffb224", green: "#30a46c",
-  teal: "#12a594", blue: "#0091ff", indigo: "#3e63dd", purple: "#8e4ec6",
-  pink: "#e93d82", brown: "#ad7f58", grey: "#8b8d98", gray: "#8b8d98",
+  red: "#e5484d", orange: "#f76b15", yellow: "#ffb224", green: "#30a46c", // atomd-allow-color
+  teal: "#12a594", blue: "#0091ff", indigo: "#3e63dd", purple: "#8e4ec6", // atomd-allow-color
+  pink: "#e93d82", brown: "#ad7f58", grey: "#8b8d98", gray: "#8b8d98", // atomd-allow-color
 };
 
 function wellColour(well: Well, c: Ink): string {
