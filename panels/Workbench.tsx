@@ -16,13 +16,14 @@ import { ink, Text } from "../src/ui";
 import { COMMON, findEnzyme, type Enzyme } from "../src/enzymes";
 import { bands, cutCounts, digest, findSites, LADDER_1KB, type End, type Site } from "../src/digest";
 import { Gel, type Lane } from "../src/gel";
-import { designPairs, type Pair, type Primer } from "../src/primer";
+import { designPairs, type Primer } from "../src/primer";
+import { assemble, cut, gibson, goldenGate, recombine, TYPE_IIS } from "../src/cloning";
 
 const bg = connect<typeof import("../App").api>();
 
 const notes = resource(() => bg.plasmids(), { reloadOn: [bg.changed] });
 const path = signal<string | null>(null);
-const tab = signal<"map" | "sequence" | "digest" | "primers">("map");
+const tab = signal<"map" | "sequence" | "digest" | "primers" | "clone">("map");
 const selected = signal(-1);
 /** The enzymes the digest tab has on; their cuts show on the map too. */
 const picked = signal<readonly string[]>([]);
@@ -352,6 +353,195 @@ function Primers(props: { plasmid: Plasmid }) {
   );
 }
 
+/** The plasmids taking part in a cloning reaction, in the order picked. */
+const parts = signal<readonly string[]>([]);
+const method = signal<"ligate" | "golden" | "gibson" | "gateway">("ligate");
+const ggEnzyme = signal("BsaI");
+
+const partPlasmids = resource(async () => {
+  const out: { path: string; plasmid: Plasmid }[] = [];
+  for (const path of parts()) {
+    const read = await bg.read(path);
+    const first = read.plasmids.find((p) => p.sequence);
+    if (first) out.push({ path, plasmid: first });
+  }
+  return out;
+}, { reloadOn: [bg.changed] });
+
+function Clone(props: { plasmid: Plasmid }) {
+  const p = props.plasmid;
+  const topology = p.topology === "circular" ? "circular" : "linear";
+  const all = computed(() => {
+    const here = { path: current() ?? "", plasmid: p };
+    return [here, ...(partPlasmids() ?? []).filter((x) => x.path !== here.path)];
+  });
+
+  const outcome = computed(() => {
+    const list = all();
+    const how = method();
+    if (how === "gibson") {
+      return gibson(list.map((x) => ({ name: x.plasmid.name, sequence: x.plasmid.sequence! })));
+    }
+    if (how === "golden") {
+      return goldenGate(
+        list.map((x) => ({ name: x.plasmid.name, sequence: x.plasmid.sequence!, topology: x.plasmid.topology === "circular" ? "circular" as const : "linear" as const })),
+        ggEnzyme(),
+      );
+    }
+    if (how === "gateway") {
+      if (list.length < 2) return { trouble: t("clone.needTwo") };
+      return recombine(
+        { sequence: list[0].plasmid.sequence!, topology: list[0].plasmid.topology === "circular" ? "circular" : "linear" },
+        { sequence: list[1].plasmid.sequence!, topology: list[1].plasmid.topology === "circular" ? "circular" : "linear" },
+      );
+    }
+    const enzymes = picked().map(findEnzyme).filter((e): e is Enzyme => !!e);
+    if (!enzymes.length) return { trouble: t("clone.needEnzymes") };
+    const cutPieces = list.map((x) =>
+      cut(x.plasmid.name, x.plasmid.sequence!, enzymes, x.plasmid.topology === "circular" ? "circular" : "linear"));
+    // The longest piece of the first molecule is the backbone; from each
+    // other molecule, every piece cut at both ends is worth trying.
+    const backbone = [...cutPieces[0]].sort((a, b) => b.sequence.length - a.sequence.length)[0];
+    const inserts = cutPieces.slice(1).map((pieces) =>
+      [...pieces].filter((q) => q.left.enzyme && q.right.enzyme).sort((a, b) => b.sequence.length - a.sequence.length)[0])
+      .filter(Boolean);
+    if (!backbone) return { trouble: t("clone.nothingCut") };
+    return { ligations: assemble([backbone, ...inserts], true) };
+  });
+
+  const save = (name: string, sequence: string, circular: boolean) => {
+    void bg.saveProduct({ name, sequence, circular });
+  };
+
+  return (
+    <Column gap={10}>
+      <Row gap={6}>
+        {([
+          ["ligate", t("clone.ligate")],
+          ["golden", t("clone.golden")],
+          ["gibson", t("clone.gibson")],
+          ["gateway", t("clone.gateway")],
+        ] as const).map(([id, label]) => (
+          <Tab label={label} on={() => method() === id} onPress={() => method.set(id)} testID={`method-${id}`} />
+        ))}
+      </Row>
+      <Column gap={3}>
+        <PanelText size="sm" tone="muted" text={t("clone.parts")} />
+        <View class="flex-row flex-wrap gap-1.5">
+          {() => (notes() ?? []).map((n) => (
+            <Chip
+              label={n.name}
+              on={() => n.path === current() || parts().includes(n.path)}
+              testID={`part-${n.path}`}
+              onPress={() => {
+                if (n.path === current()) return;
+                parts.set(parts().includes(n.path) ? parts().filter((x) => x !== n.path) : [...parts(), n.path]);
+              }}
+            />
+          ))}
+        </View>
+      </Column>
+      {() => (method() === "golden"
+        ? (
+          <View class="flex-row flex-wrap gap-1.5">
+            {TYPE_IIS.slice(0, 8).map((name) => (
+              <Chip label={name} on={() => ggEnzyme() === name} testID={`gg-${name}`} onPress={() => ggEnzyme.set(name)} />
+            ))}
+          </View>
+        )
+        : null)}
+      {() => {
+        const r = outcome();
+        if ("trouble" in r && r.trouble) return <PanelText size="sm" tone="muted" text={r.trouble} />;
+        if ("ligations" in r) {
+          if (!r.ligations.length) return <PanelText size="sm" tone="muted" text={t("clone.noJoin")} />;
+          return (
+            <Column gap={6}>
+              {r.ligations.map((a, i) => (
+                <View class="rounded-md border border-border p-2 gap-1">
+                  <Row gap={8}>
+                    <Text size="sm" weight="semibold" text={`${a.sequence.length.toLocaleString("en-US")} bp`} />
+                    <Text size="sm" tone="muted" text={a.order.map((o) => o.name).join(" + ")} />
+                    <Button
+                      variant="ghost"
+                      label={t("clone.save")}
+                      testID={`save-ligation-${i}`}
+                      onPress={() => save(`${p.name} + ${a.order.slice(1).map((o) => o.name).join(" + ")}`, a.sequence, true)}
+                    />
+                  </Row>
+                  <Text size="sm" tone="muted" text={t("clone.joints", { list: a.joints.filter(Boolean).join(", ") || t("clone.blunt") })} />
+                </View>
+              ))}
+            </Column>
+          );
+        }
+        if ("products" in r) {
+          return (
+            <Column gap={6}>
+              <Text size="sm" tone="muted" text={r.parts.map((q) => `${q.name} ${q.sequence.length} bp`).join(" \u00b7 ")} />
+              {r.products.map((a, i) => (
+                <View class="rounded-md border border-border p-2 gap-1">
+                  <Row gap={8}>
+                    <Text size="sm" weight="semibold" text={`${a.sequence.length.toLocaleString("en-US")} bp`} />
+                    <Text size="sm" tone="muted" text={a.order.map((o) => o.name).join(" \u2192 ")} />
+                    <Button
+                      variant="ghost"
+                      label={t("clone.save")}
+                      testID={`save-golden-${i}`}
+                      onPress={() => save(`${p.name} ${ggEnzyme()} assembly`, a.sequence, true)}
+                    />
+                  </Row>
+                  <Text size="sm" tone="muted" text={t("clone.joints", { list: a.joints.filter(Boolean).join(", ") })} />
+                </View>
+              ))}
+            </Column>
+          );
+        }
+        if ("primers" in r) {
+          return (
+            <Column gap={6}>
+              <Row gap={8}>
+                <Text size="sm" weight="semibold" text={`${r.sequence.length.toLocaleString("en-US")} bp`} />
+                <Button
+                  variant="ghost"
+                  label={t("clone.save")}
+                  testID="save-gibson"
+                  onPress={() => save(`${p.name} Gibson assembly`, r.sequence, r.circular)}
+                />
+              </Row>
+              <Column gap={2}>
+                {r.primers.map((pr) => (
+                  <Column gap={0}>
+                    <Text size="sm" mono text={`${pr.name}  ${pr.sequence}`} />
+                    <Text size="sm" tone="muted" text={t("clone.tail", { n: pr.tail })} />
+                  </Column>
+                ))}
+              </Column>
+            </Column>
+          );
+        }
+        if ("cassette" in r) {
+          return (
+            <Column gap={4}>
+              <Row gap={8}>
+                <Text size="sm" weight="semibold" text={`${r.sequence.length.toLocaleString("en-US")} bp`} />
+                <Button
+                  variant="ghost"
+                  label={t("clone.save")}
+                  testID="save-gateway"
+                  onPress={() => save(`${p.name} \u00d7 ${all()[1]?.plasmid.name ?? ""}`.trim(), r.sequence, true)}
+                />
+              </Row>
+              <Text size="sm" tone="muted" text={t("clone.cassette", { n: r.cassette.length, m: r.replaced.length })} />
+            </Column>
+          );
+        }
+        return null;
+      }}
+    </Column>
+  );
+}
+
 function Middle(props: { plasmid: Plasmid }) {
   const p = props.plasmid;
   return (
@@ -377,6 +567,13 @@ function Middle(props: { plasmid: Plasmid }) {
           testID="tab-digest"
         />
         <Tab
+          label={t("workbench.clone")}
+          on={() => tab() === "clone" && !!p.sequence}
+          disabled={!p.sequence}
+          onPress={() => tab.set("clone")}
+          testID="tab-clone"
+        />
+        <Tab
           label={t("workbench.primers")}
           on={() => tab() === "primers" && !!p.sequence}
           disabled={!p.sequence}
@@ -394,6 +591,7 @@ function Middle(props: { plasmid: Plasmid }) {
       {() => {
         if (tab() === "digest" && p.sequence) return <Digest plasmid={p} />;
         if (tab() === "primers" && p.sequence) return <Primers plasmid={p} />;
+        if (tab() === "clone" && p.sequence) return <Clone plasmid={p} />;
         if (tab() === "map" || !p.sequence) return <MapCanvas plasmid={p} selected={selected} sites={() => pickedSites(p)} />;
         return (
           <SequenceBody

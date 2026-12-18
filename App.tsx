@@ -171,6 +171,24 @@ async function savePrimers(path: string, target: string, pair: Pair): Promise<vo
   notify(t("primers.saved", { name: target }));
 }
 
+/** Writes a molecule a cloning reaction made as a plasmid note of its own. */
+async function saveProduct(name: string, sequence: string, circular: boolean): Promise<string> {
+  const taken = await namesIn(FOLDER);
+  const free = freeName(name, taken);
+  const path = `${FOLDER}/${free}.md`;
+  const plasmid: Plasmid = {
+    name: free,
+    length: sequence.length,
+    topology: circular ? "circular" : "linear",
+    features: [],
+    sequence,
+  };
+  await createFile(path, { text: plasmidNote(plasmid, { definition: t("clone.madeBy", { name }) }) });
+  await openFile(path);
+  notify(t("clone.saved", { name: free }));
+  return path;
+}
+
 /** The plasmid of the note at `path`: its only one, or the one picked. */
 async function plasmidOf(path: string | null): Promise<Plasmid | null> {
   if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return null; }
@@ -241,6 +259,9 @@ export const api = serve({
   annotate: (path: string) => annotateNote(path),
   /** The workbench's Save button on a primer pair. */
   savePrimers: (args: { path: string; target: string; pair: Pair }) => savePrimers(args.path, args.target, args.pair),
+  /** The workbench's Clone tab, writing what a reaction made. */
+  saveProduct: (args: { name: string; sequence: string; circular: boolean }) =>
+    saveProduct(args.name, args.sequence, args.circular),
 });
 
 // The workbench reads again when a note changes.

@@ -81,5 +81,22 @@
   "primers.colName": "引物",
   "primers.colSequence": "序列",
   "primers.colLength": "长度",
-  "primers.colAt": "位置"
+  "primers.colAt": "位置",
+  "workbench.clone": "克隆",
+  "clone.ligate": "连接",
+  "clone.golden": "Golden Gate",
+  "clone.gibson": "Gibson",
+  "clone.gateway": "Gateway",
+  "clone.parts": "参与的质粒",
+  "clone.needTwo": "再选一个质粒来重组",
+  "clone.needEnzymes": "先在酶切页选要用的酶",
+  "clone.nothingCut": "没有切出任何片段",
+  "clone.noJoin": "这些末端连不成环",
+  "clone.joints": "接口：%{list}",
+  "clone.blunt": "平末端",
+  "clone.tail": "同源臂 %{n} nt",
+  "clone.cassette": "换进 %{n} bp，换出 %{m} bp",
+  "clone.save": "存成笔记",
+  "clone.saved": "已写入 %{name}",
+  "clone.madeBy": "由 MolBio 从 %{name} 做出。"
 }

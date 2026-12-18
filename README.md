@@ -44,6 +44,12 @@ features:
   neighbour, GC, 3′ clamp, hairpins and dimers, with the product size each
   pair gives. Each pair can be written into the note as a table.
 
+- The **Clone** tab joins plasmids: sticky-end **ligation** (with the
+  enzymes picked in Digest, both orientations of an insert), **Golden
+  Gate** with a Type IIS enzyme, **Gibson** with the homology primers it
+  would take, and **Gateway** LR/BP by the att cores. What comes out can
+  be written as a plasmid note of its own.
+
 Commands: **Import a sequence file…** reads a GenBank or FASTA file in
 the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as

@@ -18,7 +18,7 @@ Two parts:
 | 5 | Molecular workbench page: Map, Sequence, Properties side by side | background | done |
 | 6 | Auto-annotate from the feature library | background | done |
 | 7 | Primer design, PCR | both | done |
-| 8 | Cloning: Golden Gate, Gibson (overlap primers), ligation, Gateway | both | |
+| 8 | Cloning: Golden Gate, Gibson (overlap primers), ligation, Gateway | both | done |
 | 9 | Alignment: pairwise, MSA, `alignment` block, Sanger AB1 traces | both | |
 | 10 | Notebook, plasmid and primer libraries, inventory, freezer and plate maps, home, project sidebar | background | |
 | 11 | NCBI and Addgene fetch, codon optimization, CRISPR guides, BLAST | background | |
