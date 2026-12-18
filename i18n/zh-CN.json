@@ -251,5 +251,17 @@
   "template.plasmid": "质粒",
   "template.cloning": "克隆实验",
   "template.sequencing": "测序",
-  "template.box": "冻存盒"
+  "template.box": "冻存盒",
+  "tool.plasmids": "仓库里的质粒",
+  "tool.plasmid": "质粒详情",
+  "tool.digest": "酶切",
+  "tool.sites": "酶切位点",
+  "tool.translate": "翻译",
+  "tool.tm": "解链温度",
+  "tool.primers": "设计引物",
+  "tool.guides": "CRISPR 向导",
+  "tool.optimize": "密码子优化",
+  "tool.align": "序列比对",
+  "tool.enzyme": "酶的信息",
+  "tool.annotate": "标注质粒"
 }

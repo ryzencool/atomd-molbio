@@ -153,6 +153,279 @@
         "title": "%library.title%",
         "view": "library"
       }
+    ],
+    "agentTools": [
+      {
+        "name": "molbio_plasmids",
+        "title": "%tool.plasmids%",
+        "description": "Lists every plasmid note in the vault, with its length and where it is. Call it first when you don't know what the vault holds.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "molbio_plasmid",
+        "title": "%tool.plasmid%",
+        "description": "One plasmid: its length, topology, GC and every annotated feature with its position and strand. Set sequence to true only when you need the bases themselves.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "plasmid": {
+              "type": "string",
+              "description": "A plasmid's name, or the path of its note."
+            },
+            "sequence": {
+              "type": "boolean",
+              "description": "Include the bases."
+            }
+          },
+          "required": [
+            "plasmid"
+          ]
+        }
+      },
+      {
+        "name": "molbio_digest",
+        "title": "%tool.digest%",
+        "description": "Cuts a plasmid with restriction enzymes and gives the fragment sizes and where each enzyme cuts. enzymes is a list of names, or \"MCS\" for the common cloning set, or \"all\".",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "plasmid": {
+              "type": "string",
+              "description": "A plasmid's name, or the path of its note."
+            },
+            "enzymes": {
+              "type": "string",
+              "description": "Names like \"EcoRI, BamHI\", or MCS, or all."
+            }
+          },
+          "required": [
+            "plasmid"
+          ]
+        }
+      },
+      {
+        "name": "molbio_sites",
+        "title": "%tool.sites%",
+        "description": "Where restriction enzymes cut a plasmid, with unique: true for the ones that cut it only once — the enzymes worth cloning into.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "plasmid": {
+              "type": "string",
+              "description": "A plasmid's name, or the path of its note."
+            },
+            "enzymes": {
+              "type": "string"
+            },
+            "unique": {
+              "type": "boolean",
+              "description": "Only the enzymes that cut once."
+            }
+          },
+          "required": [
+            "plasmid"
+          ]
+        }
+      },
+      {
+        "name": "molbio_translate",
+        "title": "%tool.translate%",
+        "description": "Translates bases in a reading frame, and with orfs: true lists the open reading frames. Give either sequence, or a plasmid with start and end.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sequence": {
+              "type": "string",
+              "description": "Bases to read."
+            },
+            "plasmid": {
+              "type": "string",
+              "description": "A plasmid's name, or the path of its note."
+            },
+            "start": {
+              "type": "integer"
+            },
+            "end": {
+              "type": "integer"
+            },
+            "frame": {
+              "type": "integer",
+              "description": "1, 2, 3, -1, -2 or -3; 1 by default."
+            },
+            "orfs": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      {
+        "name": "molbio_tm",
+        "title": "%tool.tm%",
+        "description": "The melting temperature, length and GC of a primer, by nearest-neighbour thermodynamics with a salt correction.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sequence": {
+              "type": "string",
+              "description": "The primer's bases."
+            }
+          },
+          "required": [
+            "sequence"
+          ]
+        }
+      },
+      {
+        "name": "molbio_primers",
+        "title": "%tool.primers%",
+        "description": "Designs PCR primer pairs for a stretch of a plasmid, or for one of its features by name, and gives the product size each pair makes.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "plasmid": {
+              "type": "string",
+              "description": "A plasmid's name, or the path of its note."
+            },
+            "start": {
+              "type": "integer"
+            },
+            "end": {
+              "type": "integer"
+            },
+            "feature": {
+              "type": "string",
+              "description": "A feature's name, instead of start and end."
+            },
+            "count": {
+              "type": "integer",
+              "description": "How many pairs, up to 5."
+            }
+          },
+          "required": [
+            "plasmid"
+          ]
+        }
+      },
+      {
+        "name": "molbio_guides",
+        "title": "%tool.guides%",
+        "description": "Finds CRISPR guides in a plasmid and scores them, saying where each cuts and what is wrong with it. profile is spcas9, spcas9-nag, sacas9 or cas12a.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "plasmid": {
+              "type": "string",
+              "description": "A plasmid's name, or the path of its note."
+            },
+            "start": {
+              "type": "integer"
+            },
+            "end": {
+              "type": "integer"
+            },
+            "profile": {
+              "type": "string"
+            },
+            "count": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "plasmid"
+          ]
+        }
+      },
+      {
+        "name": "molbio_optimize",
+        "title": "%tool.optimize%",
+        "description": "Rewrites a coding sequence in the codons an organism favours, keeping the protein the same. organism is ecoli, human, yeast, mouse or fly; avoid names enzymes whose sites the result must not hold.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sequence": {
+              "type": "string"
+            },
+            "plasmid": {
+              "type": "string",
+              "description": "A plasmid's name, or the path of its note."
+            },
+            "start": {
+              "type": "integer"
+            },
+            "end": {
+              "type": "integer"
+            },
+            "organism": {
+              "type": "string"
+            },
+            "avoid": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "molbio_align",
+        "title": "%tool.align%",
+        "description": "Lines two sequences up and says how alike they are. With read: true the second is taken as a sequencing read and placed on the first, either strand. Each may be a plasmid's name or bases.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string",
+              "description": "A plasmid's name, or bases."
+            },
+            "b": {
+              "type": "string",
+              "description": "A plasmid's name, or bases."
+            },
+            "read": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      {
+        "name": "molbio_enzyme",
+        "title": "%tool.enzyme%",
+        "description": "What one restriction enzyme recognizes, where it nicks each strand, and the overhang it leaves.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      },
+      {
+        "name": "molbio_annotate",
+        "title": "%tool.annotate%",
+        "description": "Looks a plasmid's bases up in the feature library and writes what it finds into its note. This changes the note.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "plasmid": {
+              "type": "string",
+              "description": "A plasmid's name, or the path of its note."
+            }
+          },
+          "required": [
+            "plasmid"
+          ]
+        },
+        "writes": true
+      }
     ]
   },
   "grants": {

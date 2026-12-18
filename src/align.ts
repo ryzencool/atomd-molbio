@@ -71,11 +71,15 @@ type Cell = { score: number; from: 0 | 1 | 2 }; // 0 diagonal, 1 up (gap in a), 
 /** Needleman–Wunsch inside a band, with gaps that cost less the longer they
  * run. `diagonal` is where the band is centred; everything outside it is
  * left out, so this is only right for sequences that line up near it. */
-function bandedGlobal(a: string, b: string, diagonal: number, band: number, s: Scores): Alignment | null {
+function bandedGlobal(a: string, b: string, diagonal: number, band: number, s: Scores, freeA = false): Alignment | null {
   const n = a.length, m = b.length;
   // The far corner has to lie in the band, or the band is in the wrong place
-  // and whatever came out of it would be a line-up of nothing.
-  if (Math.abs(m - n - diagonal) > band) return null;
+  // and whatever came out of it would be a line-up of nothing. With `freeA`
+  // the line-up may end anywhere along `a`, so it is enough that some row
+  // reaches the last base of `b`.
+  if (freeA) {
+    if (m - diagonal - band > n || m - diagonal + band < 0) return null;
+  } else if (Math.abs(m - n - diagonal) > band) return null;
   const width = 2 * band + 1;
   const NEG = -1e9;
   // Rows hold the three states of the affine-gap model, by band offset.
@@ -84,6 +88,8 @@ function bandedGlobal(a: string, b: string, diagonal: number, band: number, s: S
   const gapB = new Float64Array(width).fill(NEG);
   const back = new Uint8Array((n + 1) * width);
   const offset = (j: number, i: number) => j - (i + diagonal) + band;
+
+  let bestEnd: { i: number; score: number } | null = null;
 
   const prevMain = new Float64Array(width);
   const prevGapA = new Float64Array(width);
@@ -96,6 +102,8 @@ function bandedGlobal(a: string, b: string, diagonal: number, band: number, s: S
       const j = i + diagonal - band + k;
       if (j < 0 || j > m) continue;
       if (i === 0 && j === 0) { main[k] = 0; back[k] = 0; continue; }
+      // With free ends on `a`, starting anywhere along it costs nothing.
+      if (freeA && j === 0) { main[k] = 0; back[i * width + k] = 0; continue; }
       let bestScore = NEG;
       let from: 0 | 1 | 2 = 0;
       // Diagonal: both sequences give a base.
@@ -131,16 +139,26 @@ function bandedGlobal(a: string, b: string, diagonal: number, band: number, s: S
         }
       }
       if (bestScore <= NEG / 2) continue;
-      main[k] = Math.max(bestScore, main[k] === NEG ? bestScore : main[k]);
       main[k] = bestScore;
       back[i * width + k] = from;
     }
+    // Where the whole of `b` has been used up, for a line-up free at a's ends.
+    if (freeA) {
+      const kEnd = offset(m, i);
+      if (kEnd >= 0 && kEnd < width) {
+        const here = Math.max(main[kEnd], gapA[kEnd], gapB[kEnd]);
+        if (here > NEG / 2 && (bestEnd == null || here > bestEnd.score)) bestEnd = { i, score: here };
+      }
+    }
   }
 
-  // Walk back from the far corner.
-  let i = n, j = m;
+  // Walk back from the far corner, or from the best end along `a`.
+  let i = freeA ? (bestEnd?.i ?? n) : n;
+  let j = m;
+  const stopAtB = freeA;
+  const aEndAt = i;
   let rowA = "", rowB = "";
-  while (i > 0 || j > 0) {
+  while (stopAtB ? j > 0 : (i > 0 || j > 0)) {
     const k = offset(j, i);
     const from = k >= 0 && k < width ? back[i * width + k] : (i > 0 ? 1 : 2);
     if (from === 0 && i > 0 && j > 0) { rowA = a[i - 1] + rowA; rowB = b[j - 1] + rowB; i--; j--; }
@@ -148,6 +166,9 @@ function bandedGlobal(a: string, b: string, diagonal: number, band: number, s: S
     else if (j > 0) { rowA = "-" + rowA; rowB = b[j - 1] + rowB; j--; }
     else if (i > 0) { rowA = a[i - 1] + rowA; rowB = "-" + rowB; i--; }
     else break;
+  }
+  if (freeA) {
+    return finish(rowA, rowB, bestEnd?.score ?? 0, i + 1, aEndAt, 1, m);
   }
   const endK = offset(m, n);
   const score = endK >= 0 && endK < width ? Math.max(main[endK], gapA[endK], gapB[endK]) : 0;
@@ -236,11 +257,13 @@ export function mapRead(read: string, template: string, scores: Scores = DEFAULT
     const from = Math.max(0, diagonal - BAND);
     const to = Math.min(t.length, diagonal + query.length + BAND);
     const piece = t.slice(from, to);
-    const aligned = bandedGlobal(piece, query, 0, Math.min(512, BAND * 2 + Math.abs(piece.length - query.length)), scores);
+    const aligned = bandedGlobal(piece, query, 0, Math.min(512, BAND * 2 + Math.abs(piece.length - query.length)), scores, true);
     if (!aligned) continue;
+    // `bandedGlobal` with free ends gives where along the window the read
+    // sits; the window itself starts at `from`.
     const hit: Hit = {
       strand,
-      alignment: { ...aligned, aStart: from + 1, aEnd: to, bStart: 1, bEnd: query.length },
+      alignment: { ...aligned, aStart: from + aligned.aStart, aEnd: from + aligned.aEnd, bStart: 1, bEnd: query.length },
     };
     if (!best || hit.alignment.score > best.alignment.score) best = hit;
   }

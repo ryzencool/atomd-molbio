@@ -121,6 +121,13 @@ wells:
   sequencing run, a freezer box — filling in `{{name}}`, `{{date}}` and
   `{{time}}`.
 
+- **atomd's agent** gets twelve MolBio tools: the vault's plasmids, one
+  plasmid's features, a digest, cut sites (`unique: true` for the enzymes
+  worth cloning into), translation and ORFs, a primer's melting
+  temperature, primer design, CRISPR guides, codon optimization, lining two
+  sequences up or placing a read, what an enzyme does, and annotating a
+  plasmid — the last asks before it writes, as atomd's own changes do.
+
 Commands: **Import a sequence file…** reads a GenBank or FASTA file in
 the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as

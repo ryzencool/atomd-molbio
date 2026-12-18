@@ -4,7 +4,7 @@
 import "./atomd/assets";
 import {
   confirm, createFile, eachFile, notify, onCommand, onVaultChanged, openFile, pick, prompt,
-  readFile, serve, setStatus, t, writeFile,
+  agentTools, readFile, serve, setStatus, t, writeFile,
 } from "atomd";
 import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
 import { parseGenBank, writeGenBank } from "./src/genbank";
@@ -20,6 +20,7 @@ import type { Plate } from "./src/plate";
 import { blast, fetchAccession, fetchAddgene, type Hit } from "./src/remote";
 import type { Guide } from "./src/crispr";
 import { loadCustomTables, type Custom } from "./src/custom-load";
+import { molbioTools } from "./src/tools";
 import { featuresCsv, primersCsv } from "./src/csv";
 import { mapSvg, svgSize } from "./src/svg";
 import { BUILT_IN, fill, type Template } from "./src/templates";
@@ -704,35 +705,61 @@ async function exportAs(kind: "genbank" | "fasta", path: string | null): Promise
 
 /** What the workbench asks for: the plasmids in the vault, and one of them
  * read and parsed (its note's path and the name identify it). */
-export const api = serve({
-  /** Every note holding a plasmid block, by name; the index's rows alone,
-   * so a vault of many notes doesn't read them all. */
-  plasmids: async (): Promise<{ path: string; name: string; length: number | null }[]> => {
-    const out: { path: string; name: string; length: number | null }[] = [];
-    for await (const row of eachFile({
-      where: { field: "markdown", value: true },
-      select: ["path", "basename", "frontmatter"],
-      limit: 4000,
-    })) {
-      const front = (row.frontmatter ?? {}) as Record<string, unknown>;
-      if (front["molbio-kind"] !== "plasmid" && front.type !== "plasmid") continue;
-      out.push({
-        path: row.path,
-        name: typeof front.name === "string" && front.name ? front.name : row.basename ?? row.path,
-        length: typeof front.length === "number" ? front.length : null,
-      });
+/** Every note holding a plasmid block, by name; the index's rows alone, so
+ * a vault of many notes doesn't read them all. */
+async function listPlasmids(): Promise<{ path: string; name: string; length: number | null }[]> {
+  const out: { path: string; name: string; length: number | null }[] = [];
+  for await (const row of eachFile({
+    where: { field: "markdown", value: true },
+    select: ["path", "basename", "frontmatter"],
+    limit: 4000,
+  })) {
+    const front = (row.frontmatter ?? {}) as Record<string, unknown>;
+    if (front["molbio-kind"] !== "plasmid" && front.type !== "plasmid") continue;
+    out.push({
+      path: row.path,
+      name: typeof front.name === "string" && front.name ? front.name : row.basename ?? row.path,
+      length: typeof front.length === "number" ? front.length : null,
+    });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+
+/** The plasmids in a note, parsed; `error` when one doesn't read. */
+async function readPlasmids(path: string): Promise<{ plasmids: Plasmid[]; error?: string }> {
+  const file = await readFile(path) as { text?: string };
+  const parsed = plasmidBlocks(file.text ?? "").map(parsePlasmid);
+  const ok = parsed.flatMap((r) => (r.ok ? [r.plasmid] : []));
+  const bad = parsed.find((r) => !r.ok);
+  return { plasmids: ok, error: !ok.length && bad && !bad.ok ? bad.errors[0] : undefined };
+}
+
+/** The plasmid a tool asked for: by the path of its note, by name, or by
+ * the nearest name that holds what was asked. */
+async function findPlasmid(nameOrPath: string): Promise<{ plasmid: Plasmid; path: string } | { error: string }> {
+  const wanted = nameOrPath.trim();
+  const paths: string[] = wanted.endsWith(".md") ? [wanted] : [];
+  if (!paths.length) {
+    const all = await listPlasmids();
+    for (const row of all) {
+      if (row.name.toLowerCase() === wanted.toLowerCase() || row.path === wanted) paths.push(row.path);
     }
-    out.sort((a, b) => a.name.localeCompare(b.name));
-    return out;
-  },
-  /** The plasmids in a note, parsed; `error` when one doesn't read. */
-  read: async (path: string): Promise<{ plasmids: Plasmid[]; error?: string }> => {
-    const file = await readFile(path) as { text?: string };
-    const parsed = plasmidBlocks(file.text ?? "").map(parsePlasmid);
-    const ok = parsed.flatMap((r) => (r.ok ? [r.plasmid] : []));
-    const bad = parsed.find((r) => !r.ok);
-    return { plasmids: ok, error: !ok.length && bad && !bad.ok ? bad.errors[0] : undefined };
-  },
+    if (!paths.length) {
+      for (const row of all) if (row.name.toLowerCase().includes(wanted.toLowerCase())) paths.push(row.path);
+    }
+  }
+  if (!paths.length) return { error: `no plasmid called ${wanted} in this vault` };
+  const read = await readPlasmids(paths[0]);
+  const found = read.plasmids.find((x) => x.name.toLowerCase() === wanted.toLowerCase()) ?? read.plasmids[0];
+  if (!found) return { error: read.error ?? `${paths[0]} holds no plasmid block` };
+  return { plasmid: found, path: paths[0] };
+}
+
+/** What the workbench and the library ask for. */
+export const api = serve({
+  plasmids: () => listPlasmids(),
+  read: (path: string) => readPlasmids(path),
   open: (path: string) => openFile(path),
   /** The workbench's Annotate button; how many features were written. */
   annotate: (path: string) => annotateNote(path),
@@ -766,6 +793,14 @@ export const api = serve({
   importText: () => importFromText(),
   importTrace: () => importTrace(),
 });
+
+// The tools atomd's agent may call. They read the vault the way the panels
+// do, and the one that writes says so in the manifest, so the user is asked.
+agentTools(molbioTools({
+  list: () => listPlasmids(),
+  find: (nameOrPath: string) => findPlasmid(nameOrPath),
+  annotate: (path: string) => annotateNote(path),
+}));
 
 // The workbench reads again when a note changes, and the lab's own tables
 // are read again when one of them is what changed.

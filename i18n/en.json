@@ -268,5 +268,17 @@
   "template.plasmid": "A plasmid",
   "template.cloning": "A cloning experiment",
   "template.sequencing": "A sequencing run",
-  "template.box": "A freezer box"
+  "template.box": "A freezer box",
+  "tool.plasmids": "The vault's plasmids",
+  "tool.plasmid": "A plasmid",
+  "tool.digest": "A digest",
+  "tool.sites": "Cut sites",
+  "tool.translate": "Translate",
+  "tool.tm": "Melting temperature",
+  "tool.primers": "Design primers",
+  "tool.guides": "CRISPR guides",
+  "tool.optimize": "Optimize codons",
+  "tool.align": "Line sequences up",
+  "tool.enzyme": "An enzyme",
+  "tool.annotate": "Annotate a plasmid"
 }

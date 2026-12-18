@@ -7,6 +7,8 @@
   "theme": "atomd/theme.json",
   "capabilities": {
     "host": [
+      "atomd.agent.hookReply",
+      "atomd.agent.toolUpdate",
       "atomd.panel.post",
       "atomd.ui.confirm",
       "atomd.ui.notify",

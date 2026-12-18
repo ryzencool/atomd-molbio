@@ -251,5 +251,17 @@
   "template.plasmid": "質體",
   "template.cloning": "選殖實驗",
   "template.sequencing": "定序",
-  "template.box": "凍存盒"
+  "template.box": "凍存盒",
+  "tool.plasmids": "倉庫裡的質體",
+  "tool.plasmid": "質體詳情",
+  "tool.digest": "酶切",
+  "tool.sites": "酶切位點",
+  "tool.translate": "轉譯",
+  "tool.tm": "解鏈溫度",
+  "tool.primers": "設計引子",
+  "tool.guides": "CRISPR 嚮導",
+  "tool.optimize": "密碼子最佳化",
+  "tool.align": "序列比對",
+  "tool.enzyme": "酶的資訊",
+  "tool.annotate": "標註質體"
 }
