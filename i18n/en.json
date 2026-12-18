@@ -74,5 +74,16 @@
   "annotate.title.one": "Add 1 feature to %{name}?",
   "annotate.added.one": "Added 1 feature",
   "annotate.more.one": "and 1 more",
-  "digest.cut.one": "1 fragment"
+  "digest.cut.one": "1 fragment",
+  "workbench.primers": "Primers",
+  "primers.target": "Target",
+  "primers.pickFeature": "pick a feature to aim at it",
+  "primers.none": "No primer pair fits this target",
+  "primers.gap": "ΔTm %{n} °C",
+  "primers.save": "Save to note",
+  "primers.saved": "Saved the primers for %{name}",
+  "primers.colName": "Primer",
+  "primers.colSequence": "Sequence",
+  "primers.colLength": "Length",
+  "primers.colAt": "Position"
 }

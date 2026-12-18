@@ -70,5 +70,16 @@
   "annotate.more": "还有 %{count} 个",
   "annotate.nothing": "没有可加的新特征",
   "annotate.added": "加了 %{count} 个特征",
-  "workbench.annotate": "标注"
+  "workbench.annotate": "标注",
+  "workbench.primers": "引物",
+  "primers.target": "目标",
+  "primers.pickFeature": "选一个特征就对准它",
+  "primers.none": "这段找不到合适的引物对",
+  "primers.gap": "ΔTm %{n} °C",
+  "primers.save": "写入笔记",
+  "primers.saved": "%{name} 的引物已写入",
+  "primers.colName": "引物",
+  "primers.colSequence": "序列",
+  "primers.colLength": "长度",
+  "primers.colAt": "位置"
 }

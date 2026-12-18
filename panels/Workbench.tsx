@@ -16,12 +16,13 @@ import { ink, Text } from "../src/ui";
 import { COMMON, findEnzyme, type Enzyme } from "../src/enzymes";
 import { bands, cutCounts, digest, findSites, LADDER_1KB, type End, type Site } from "../src/digest";
 import { Gel, type Lane } from "../src/gel";
+import { designPairs, type Pair, type Primer } from "../src/primer";
 
 const bg = connect<typeof import("../App").api>();
 
 const notes = resource(() => bg.plasmids(), { reloadOn: [bg.changed] });
 const path = signal<string | null>(null);
-const tab = signal<"map" | "sequence" | "digest">("map");
+const tab = signal<"map" | "sequence" | "digest" | "primers">("map");
 const selected = signal(-1);
 /** The enzymes the digest tab has on; their cuts show on the map too. */
 const picked = signal<readonly string[]>([]);
@@ -271,6 +272,86 @@ function endLabel(end: End): string {
   return `${end.enzyme} ${end.side}' ${end.overhang}`;
 }
 
+/** The stretch primers are designed for: the selected feature, else all of it. */
+function targetOf(p: Plasmid): { start: number; end: number; name: string } {
+  const i = selected();
+  const f = i >= 0 && i < p.features.length ? p.features[i] : null;
+  return f ? { start: f.start, end: f.end, name: f.name } : { start: 1, end: p.length, name: p.name };
+}
+
+function primerLine(p: Primer): string {
+  return [
+    `${p.sequence.length} nt`,
+    `Tm ${p.tm.toFixed(1)} \u00b0C`,
+    `GC ${(p.gc * 100).toFixed(0)}%`,
+    `${p.start.toLocaleString("en-US")}\u2013${p.end.toLocaleString("en-US")}`,
+  ].join(" \u00b7 ");
+}
+
+function Primers(props: { plasmid: Plasmid }) {
+  const p = props.plasmid;
+  const topology = p.topology === "circular" ? "circular" : "linear";
+  const target = computed(() => targetOf(p));
+  const pairs = computed(() => {
+    const tg = target();
+    return designPairs(p.sequence!, tg.start, tg.end, { topology }, 5);
+  });
+  const chosen = signal(0);
+  return (
+    <Column gap={10}>
+      {() => {
+        const tg = target();
+        return (
+          <Row gap={8}>
+            <Text size="sm" tone="muted" text={t("primers.target")} />
+            <Text size="sm" weight="semibold" text={tg.name} />
+            <Text
+              size="sm"
+              tone="muted"
+              text={`${tg.start.toLocaleString("en-US")}\u2013${tg.end.toLocaleString("en-US")} \u00b7 ${t("primers.pickFeature")}`}
+            />
+          </Row>
+        );
+      }}
+      {() => {
+        const list = pairs();
+        if (!list.length) return <PanelText size="sm" tone="muted" text={t("primers.none")} />;
+        return (
+          <Column gap={6}>
+            {list.map((pair, i) => (
+              <View
+                role="button"
+                class="rounded-md border border-border p-2 gap-1"
+                classList={{ "bg-muted": chosen() === i }}
+                onPress={() => chosen.set(i)}
+                testID={`pair-${i}`}
+              >
+                <Row gap={8}>
+                  <Text size="sm" weight="semibold" text={`${pair.product.toLocaleString("en-US")} bp`} />
+                  <Text size="sm" tone="muted" text={t("primers.gap", { n: pair.tmGap.toFixed(1) })} />
+                  <Button
+                    variant="ghost"
+                    label={t("primers.save")}
+                    testID={`save-${i}`}
+                    onPress={() => {
+                      const c = current();
+                      if (c) void bg.savePrimers({ path: c, target: target().name, pair });
+                    }}
+                  />
+                </Row>
+                <Text size="sm" mono text={`F  ${pair.forward.sequence}`} />
+                <Text size="sm" tone="muted" text={`   ${primerLine(pair.forward)}`} />
+                <Text size="sm" mono text={`R  ${pair.reverse.sequence}`} />
+                <Text size="sm" tone="muted" text={`   ${primerLine(pair.reverse)}`} />
+              </View>
+            ))}
+          </Column>
+        );
+      }}
+    </Column>
+  );
+}
+
 function Middle(props: { plasmid: Plasmid }) {
   const p = props.plasmid;
   return (
@@ -295,6 +376,13 @@ function Middle(props: { plasmid: Plasmid }) {
           onPress={() => tab.set("digest")}
           testID="tab-digest"
         />
+        <Tab
+          label={t("workbench.primers")}
+          on={() => tab() === "primers" && !!p.sequence}
+          disabled={!p.sequence}
+          onPress={() => tab.set("primers")}
+          testID="tab-primers"
+        />
         <Button
           variant="ghost"
           label={t("workbench.annotate")}
@@ -305,6 +393,7 @@ function Middle(props: { plasmid: Plasmid }) {
       </Row>
       {() => {
         if (tab() === "digest" && p.sequence) return <Digest plasmid={p} />;
+        if (tab() === "primers" && p.sequence) return <Primers plasmid={p} />;
         if (tab() === "map" || !p.sequence) return <MapCanvas plasmid={p} selected={selected} sites={() => pickedSites(p)} />;
         return (
           <SequenceBody

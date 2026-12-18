@@ -17,7 +17,7 @@ Two parts:
 | 4 | Import and export: GenBank and FASTA (SnapGene `.dna` still to do) | background | done |
 | 5 | Molecular workbench page: Map, Sequence, Properties side by side | background | done |
 | 6 | Auto-annotate from the feature library | background | done |
-| 7 | Primer design, PCR | both | |
+| 7 | Primer design, PCR | both | done |
 | 8 | Cloning: Golden Gate, Gibson (overlap primers), ligation, Gateway | both | |
 | 9 | Alignment: pairwise, MSA, `alignment` block, Sanger AB1 traces | both | |
 | 10 | Notebook, plasmid and primer libraries, inventory, freezer and plate maps, home, project sidebar | background | |

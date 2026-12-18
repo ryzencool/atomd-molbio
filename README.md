@@ -39,6 +39,11 @@ features:
   what it finds into the block — exact matches only, on either strand,
   and never twice. The workbench has it on a button.
 
+- The workbench's **Primers** tab designs primer pairs for the selected
+  feature (or the whole plasmid): melting temperatures by nearest
+  neighbour, GC, 3′ clamp, hairpins and dimers, with the product size each
+  pair gives. Each pair can be written into the note as a table.
+
 Commands: **Import a sequence file…** reads a GenBank or FASTA file in
 the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as

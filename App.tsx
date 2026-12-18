@@ -11,6 +11,7 @@ import { parseGenBank, writeGenBank } from "./src/genbank";
 import { annotate, newFeatures } from "./src/library";
 import { addFeatures, freeName, plasmidNote } from "./src/note";
 import { parsePlasmid, type Plasmid } from "./src/plasmid";
+import type { Pair } from "./src/primer";
 import { plasmidBlocks, plasmidBlockSpans, replaceBlock } from "./src/sequence-block";
 
 const SEQUENCE_EXTS = ["gb", "gbk", "genbank", "ape", "fa", "fasta", "fna", "fsa", "seq", "txt"];
@@ -127,6 +128,49 @@ async function annotateNote(path: string | null): Promise<number> {
   return added;
 }
 
+/** Writes a primer pair into the note as a table under `## Primers`,
+ * after any table already there. */
+async function savePrimers(path: string, target: string, pair: Pair): Promise<void> {
+  const file = await readFile(path) as { text?: string };
+  const text = file.text ?? "";
+  const row = (kind: "F" | "R", p: Pair["forward"]) => [
+    `${target} ${kind}`,
+    `\`${p.sequence}\``,
+    `${p.sequence.length} nt`,
+    `${p.tm.toFixed(1)} \u00b0C`,
+    `${(p.gc * 100).toFixed(0)}%`,
+    `${p.start.toLocaleString("en-US")}\u2013${p.end.toLocaleString("en-US")}`,
+  ].join(" | ");
+  const rows = [`| ${row("F", pair.forward)} |`, `| ${row("R", pair.reverse)} |`];
+  const heading = /^##\s+Primers\s*$/m.exec(text);
+  const lines = text.split(/\r?\n/);
+  let out: string[];
+  if (heading) {
+    const at = text.slice(0, heading.index).split(/\r?\n/).length - 1;
+    let end = at + 1;
+    while (end < lines.length && !/^#{1,6}\s/.test(lines[end])) end++;
+    while (end > at + 1 && !lines[end - 1].trim()) end--;
+    const fresh = lines.slice(at + 1, end).some((l) => l.startsWith("|"))
+      ? rows
+      : ["", `| ${t("primers.colName")} | ${t("primers.colSequence")} | ${t("primers.colLength")} | Tm | GC | ${t("primers.colAt")} |`, "| --- | --- | --- | --- | --- | --- |", ...rows];
+    out = [...lines.slice(0, end), ...fresh, ...lines.slice(end)];
+  } else {
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    out = [
+      ...lines,
+      "",
+      "## Primers",
+      "",
+      `| ${t("primers.colName")} | ${t("primers.colSequence")} | ${t("primers.colLength")} | Tm | GC | ${t("primers.colAt")} |`,
+      "| --- | --- | --- | --- | --- | --- |",
+      ...rows,
+      "",
+    ];
+  }
+  await writeFile(path, { text: out.join("\n") });
+  notify(t("primers.saved", { name: target }));
+}
+
 /** The plasmid of the note at `path`: its only one, or the one picked. */
 async function plasmidOf(path: string | null): Promise<Plasmid | null> {
   if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return null; }
@@ -195,6 +239,8 @@ export const api = serve({
   open: (path: string) => openFile(path),
   /** The workbench's Annotate button; how many features were written. */
   annotate: (path: string) => annotateNote(path),
+  /** The workbench's Save button on a primer pair. */
+  savePrimers: (args: { path: string; target: string; pair: Pair }) => savePrimers(args.path, args.target, args.pair),
 });
 
 // The workbench reads again when a note changes.
