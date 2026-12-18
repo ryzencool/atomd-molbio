@@ -52,6 +52,14 @@
           "note"
         ],
         "component": "PlateView"
+      },
+      {
+        "id": "structure",
+        "title": "%structure.title%",
+        "surfaces": [
+          "note"
+        ],
+        "component": "StructureView"
       }
     ],
     "commands": [

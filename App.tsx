@@ -2,6 +2,7 @@
 // vault and write them back out. The blocks in notes are drawn by the
 // components part (`components.tsx`).
 import "./atomd/assets";
+import { gunzipSync } from "zlib";
 import {
   confirm, createFile, eachFile, notify, onCommand, onVaultChanged, openFile, pick, prompt,
   agentTools, readFile, serve, setStatus, t, writeFile,
@@ -9,6 +10,7 @@ import {
 import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
 import { parseGenBank, writeGenBank } from "./src/genbank";
 import { goodRange, parseAb1 } from "./src/ab1";
+import { parseDna } from "./src/snapgene";
 import { annotate, newFeatures, LIBRARY, type LibraryFeature } from "./src/library";
 import { addFeatures, freeName, plasmidNote } from "./src/note";
 import { parsePlasmid, type Plasmid } from "./src/plasmid";
@@ -27,7 +29,7 @@ import { BUILT_IN, fill, type Template } from "./src/templates";
 
 
 const TEMPLATES = "Templates";
-const SEQUENCE_EXTS = ["gb", "gbk", "genbank", "ape", "fa", "fasta", "fna", "fsa", "seq", "txt"];
+const SEQUENCE_EXTS = ["gb", "gbk", "genbank", "ape", "fa", "fasta", "fna", "fsa", "seq", "txt", "dna"];
 const FOLDER = "Plasmids";
 const BOXES = "Boxes";
 
@@ -454,10 +456,18 @@ async function importFromVault(): Promise<void> {
   if (!items.length) { notify(t("import.noFiles")); return; }
   const path = await pick(items, { title: t("import.pickTitle"), placeholder: t("import.pickPlaceholder") });
   if (!path) return;
-  const file = await readFile(path) as { text?: string };
-  const text = file.text ?? "";
   const base = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
-  const read = readSequenceText(text, base);
+  // A SnapGene file is binary; everything else MolBio reads is text.
+  if (/\.dna$/i.test(path)) {
+    const data = ((await readFile(path, "base64")) as { data?: string }).data ?? "";
+    const dna = parseDna(data, { name: base, gunzip: (bytes) => gunzipSync(bytes) as unknown as Uint8Array });
+    if ("error" in dna) { notify(t("import.failed", { message: dna.error })); return; }
+    if (dna.warnings.length) notify(t("import.warned", { message: dna.warnings[0] }));
+    await saveImported([{ plasmid: dna.plasmid, definition: dna.description }], path);
+    return;
+  }
+  const file = await readFile(path) as { text?: string };
+  const read = readSequenceText(file.text ?? "", base);
   if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
   await saveImported(read, path);
 }

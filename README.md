@@ -128,8 +128,21 @@ wells:
   sequences up or placing a read, what an enzyme does, and annotating a
   plasmid — the last asks before it writes, as atomd's own changes do.
 
-Commands: **Import a sequence file…** reads a GenBank or FASTA file in
-the vault into a plasmid note; **Import pasted sequence…** takes the same
+- `structure` blocks draw a protein's backbone from a PDB file in the
+  vault: helices, sheets and coil, shaded by depth and turned by dragging
+  (double-click faces it front again). It is a flat projection, not true 3D
+  — atomd gives a plugin no 3D surface to draw into.
+
+````markdown
+```structure
+file: Structures/1ABC.pdb
+color: fold
+height: 360
+```
+````
+
+Commands: **Import a sequence file…** reads a GenBank, FASTA or
+SnapGene `.dna` file in the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as
 FASTA** write the open note's plasmid out beside it.
 

@@ -280,5 +280,11 @@
   "tool.optimize": "Optimize codons",
   "tool.align": "Line sequences up",
   "tool.enzyme": "An enzyme",
-  "tool.annotate": "Annotate a plasmid"
+  "tool.annotate": "Annotate a plasmid",
+  "import.warned": "Imported, with a note: %{message}",
+  "structure.title": "Protein structure",
+  "structure.reading": "Reading the structure…",
+  "structure.noFile": "No file at %{path}.",
+  "structure.nothing": "Nothing to draw.",
+  "structure.hint": "Drag to turn it; double-click to face front."
 }

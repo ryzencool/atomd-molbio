@@ -263,5 +263,11 @@
   "tool.optimize": "密碼子最佳化",
   "tool.align": "序列比對",
   "tool.enzyme": "酶的資訊",
-  "tool.annotate": "標註質體"
+  "tool.annotate": "標註質體",
+  "import.warned": "已匯入，但有一點：%{message}",
+  "structure.title": "蛋白結構",
+  "structure.reading": "正在讀取結構…",
+  "structure.noFile": "%{path} 不存在。",
+  "structure.nothing": "沒有可畫的內容。",
+  "structure.hint": "拖曳可旋轉，雙擊回到正面。"
 }
