@@ -1,6 +1,6 @@
 {
   "plugin.name": "MolBio",
-  "plugin.description": "笔记里的质粒图：plasmid 代码块画成可交互的环状或线性图谱。",
+  "plugin.description": "笔记里的分子生物学工作台：质粒图谱、酶切、引物、序列比对、Sanger 测序峰图、CRISPR 向导、孔板和实验记录。",
   "plasmid.title": "质粒图",
   "error": "质粒块：%{message}",
   "features": "%{count} 个特征",
