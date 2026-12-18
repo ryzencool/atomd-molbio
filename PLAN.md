@@ -22,7 +22,7 @@ Two parts:
 | 9 | Alignment: pairwise, MSA, `alignment` block, Sanger AB1 traces | both | done |
 | 10 | Notebook, plasmid and primer libraries, inventory, freezer and plate maps, home, project sidebar | both | done |
 | 11 | NCBI and Addgene fetch, codon optimization, CRISPR guides, BLAST | both | done |
-| 12 | PNG, SVG, CSV export; custom enzymes, features, templates, themes | both | |
+| 12 | SVG and CSV export; custom enzymes, features, templates, themes | both | done (no PNG: atomd gives a plugin no way to rasterize a canvas, so a map is written as SVG) |
 | 13 | Agents: the MolBio MCP server's tools through atomd's agent | background | |
 | 14 | 3D protein structures | — | blocked: no WebGL in atomd |
 

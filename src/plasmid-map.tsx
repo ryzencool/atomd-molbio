@@ -12,6 +12,7 @@ import {
   type CircleLayout, type Layout, type LinearLayout,
 } from "./map";
 import { alpha, ink, Text, type Ink } from "./ui";
+import { customRev } from "./custom-load";
 import { chooseEnzymes, readChoice } from "./enzymes";
 import { findSites, type Site } from "./digest";
 import { parseYaml, type Yaml } from "./yaml";
@@ -292,6 +293,7 @@ export function MapCanvas(props: { plasmid: Plasmid; selected: Signal<number>; h
             props.selected.set(i === props.selected() ? -1 : i);
           }}
           draw={(cx) => {
+            customRev(); // the lab's own colours, once they have been read
             const l = layout();
             if (!l) return;
             const c = ink();

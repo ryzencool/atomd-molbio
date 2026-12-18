@@ -131,8 +131,22 @@ const PALETTE: Record<string, [string, string]> = {
   misc_feature: ["#7d8794", "#9aa4b1"], // atomd-allow-color
 };
 
+/** Colours a lab set for itself, by feature type. */
+let ownColors: Record<string, string> = {};
+
+/** Takes the lab's own colours, replacing whatever was registered before. */
+export function registerColors(colors: Record<string, string>): void {
+  ownColors = { ...colors };
+}
+
+export function customColors(): Record<string, string> {
+  return ownColors;
+}
+
 export function featureColor(f: Feature, dark: boolean): string {
   if (f.color) return f.color;
+  const own = ownColors[f.type];
+  if (own) return own;
   const pair = PALETTE[f.type] ?? PALETTE.misc_feature;
   return pair[dark ? 1 : 0];
 }

@@ -13,9 +13,11 @@ import { featureColor, gcContent, span, type Plasmid } from "../src/plasmid";
 import { gcShare, meltingTemp, translate } from "../src/seq";
 import type { SequenceOptions } from "../src/sequence-block";
 import { ink, Text } from "../src/ui";
-import { COMMON, findEnzyme, type Enzyme } from "../src/enzymes";
+import { customRev, takeCustom } from "../src/custom-load";
+import { COMMON, customEnzymes, findEnzyme, type Enzyme } from "../src/enzymes";
 import { bands, cutCounts, digest, findSites, LADDER_1KB, type End, type Site } from "../src/digest";
 import { Gel, type Lane } from "../src/gel";
+import { fragmentsCsv, guidesCsv, sitesCsv } from "../src/csv";
 import { designPairs, slice, type Primer } from "../src/primer";
 import { optimize, TABLES, type TableId } from "../src/codon";
 import { findGuides, PROFILES, type Guide } from "../src/crispr";
@@ -24,6 +26,12 @@ import { assemble, cut, gibson, goldenGate, recombine, TYPE_IIS } from "../src/c
 const bg = connect<typeof import("../App").api>();
 
 const notes = resource(() => bg.plasmids(), { reloadOn: [bg.changed] });
+// The lab's own enzymes and colours, which this runtime hasn't read itself.
+const own = resource(async () => {
+  const got = await bg.custom();
+  takeCustom(got);
+  return got;
+}, { reloadOn: [bg.changed] });
 const path = signal<string | null>(null);
 const tab = signal<"map" | "sequence" | "digest" | "primers" | "clone" | "codon" | "crispr">("map");
 const selected = signal(-1);
@@ -192,9 +200,11 @@ function Features(props: { plasmid: Plasmid }) {
 function offered(p: Plasmid): { enzyme: Enzyme; count: number }[] {
   if (!p.sequence) return [];
   const topology = p.topology === "circular" ? "circular" : "linear";
-  const sites = findSites(p.sequence, COMMON, topology);
-  const counts = cutCounts(sites, COMMON);
-  return COMMON
+  // The enzymes usually worth a chip: the common set, and the lab's own.
+  const pool = [...customEnzymes(), ...COMMON.filter((e) => !customEnzymes().some((c) => c.name === e.name))];
+  const sites = findSites(p.sequence, pool, topology);
+  const counts = cutCounts(sites, pool);
+  return pool
     .map((enzyme) => ({ enzyme, count: counts.get(enzyme.name) ?? 0 }))
     .filter((e) => e.count > 0 && e.count <= 8)
     .sort((a, b) => a.count - b.count || a.enzyme.name.localeCompare(b.enzyme.name));
@@ -242,6 +252,32 @@ function Digest(props: { plasmid: Plasmid }) {
         </View>
         : <PanelText size="sm" tone="muted" text={t("digest.noCutters")} />}
       <Gel lanes={() => lanes()} />
+      {() => {
+        const f = fragments();
+        if (!f.length) return null;
+        return (
+          <Row gap={6}>
+            <Button
+              variant="ghost"
+              label={t("csv.fragments")}
+              testID="csv-fragments"
+              onPress={() => {
+                const c = current();
+                if (c) void bg.saveCsv({ path: c, what: "fragments", csv: fragmentsCsv(f), name: `${p.name} fragments` });
+              }}
+            />
+            <Button
+              variant="ghost"
+              label={t("csv.sites")}
+              testID="csv-sites"
+              onPress={() => {
+                const c = current();
+                if (c) void bg.saveCsv({ path: c, what: "sites", csv: sitesCsv(pickedSites(p)), name: `${p.name} sites` });
+              }}
+            />
+          </Row>
+        );
+      }}
       {() => {
         const f = fragments();
         if (!f.length) return <PanelText size="sm" tone="muted" text={t("digest.pick")} />;
@@ -668,6 +704,15 @@ function Crispr(props: { plasmid: Plasmid }) {
               <Text size="sm" text={t("crispr.found", { count: got.found.length })} />
               <Button
                 variant="ghost"
+                label={t("csv.guides")}
+                testID="csv-guides"
+                onPress={() => {
+                  const c = current();
+                  if (c) void bg.saveCsv({ path: c, what: "guides", csv: guidesCsv(got.found), name: `${p.name} guides` });
+                }}
+              />
+              <Button
+                variant="ghost"
                 label={t("crispr.save")}
                 testID="save-guides"
                 onPress={() => {
@@ -775,6 +820,7 @@ function Middle(props: { plasmid: Plasmid }) {
 function Workbench() {
   return (
     <View class="flex-1 flex-row bg-background">
+      {() => { own(); customRev(); return null; }}
       <View class="shrink-0 gap-2 p-3 border-r border-border" style={{ width: 190 }}>
         <Sidebar />
       </View>

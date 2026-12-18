@@ -6,5 +6,10 @@ import { SequenceView } from "./src/sequence-view";
 import { AlignmentView } from "./src/alignment-view";
 import { TraceView } from "./src/trace-view";
 import { PlateView } from "./src/plate-view";
+import { loadCustomTables } from "./src/custom-load";
+
+// The lab's own enzymes and colours, for the blocks a note draws. Each
+// canvas reads `customRev`, so what arrives here reaches the drawing.
+void loadCustomTables();
 
 export default components({ components: { PlasmidMap, SequenceView, AlignmentView, TraceView, PlateView } });

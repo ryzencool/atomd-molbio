@@ -13,6 +13,7 @@ import { chooseEnzymes } from "./enzymes";
 import { findSites, type Site } from "./digest";
 import { frames, parseSequenceOptions, plasmidIn, type SequenceOptions } from "./sequence-block";
 import { alpha, FONT_MONO, ink, Text, type Ink } from "./ui";
+import { customRev } from "./custom-load";
 
 const BASE_SIZE = 12;
 const CHAR_W = BASE_SIZE * 0.602; // Menlo's advance
@@ -328,7 +329,7 @@ function SequenceRow(props: { m: Model; g: RowGeom; sel: Accessor<[number, numbe
       onMouseLeave={() => ui.leave()}
       onPressDown={(e) => ui.down(g, e.position.x, e.position.y)}
       onPress={(e) => ui.press(g, e.position.x, e.position.y, e.clickCount)}
-      draw={(cx) => drawRow(cx, m, g, sel(), hb(), hf(), ink())}
+      draw={(cx) => { customRev(); drawRow(cx, m, g, sel(), hb(), hf(), ink()); }}
     />
   );
 }

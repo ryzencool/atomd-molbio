@@ -285,6 +285,33 @@ export const COMMON: readonly Enzyme[] = ENZYMES.slice(0, 30);
 
 const BY_NAME = new Map(ENZYMES.map((e) => [e.name.toLowerCase(), e]));
 
+/** The enzymes a lab added for itself, in the order they were read. */
+let custom: readonly Enzyme[] = [];
+
+/** Takes the lab's own enzymes, replacing whatever was registered before.
+ * One named like a built-in stands in its place. */
+export function registerEnzymes(list: readonly Enzyme[]): void {
+  for (const e of custom) {
+    const key = e.name.toLowerCase();
+    // One that stood in for a built-in gives the name back.
+    const built = ENZYMES.find((b) => b.name.toLowerCase() === key);
+    if (built) BY_NAME.set(key, built);
+    else BY_NAME.delete(key);
+  }
+  custom = list;
+  for (const e of list) BY_NAME.set(e.name.toLowerCase(), e);
+}
+
+export function customEnzymes(): readonly Enzyme[] {
+  return custom;
+}
+
+/** Every enzyme to choose from: the table's, and the lab's own first. */
+export function allEnzymes(): readonly Enzyme[] {
+  const mine = new Set(custom.map((e) => e.name.toLowerCase()));
+  return [...custom, ...ENZYMES.filter((e) => !mine.has(e.name.toLowerCase()))];
+}
+
 export function findEnzyme(name: string): Enzyme | null {
   return BY_NAME.get(name.trim().toLowerCase()) ?? null;
 }

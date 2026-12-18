@@ -9,7 +9,7 @@ import {
 import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
 import { parseGenBank, writeGenBank } from "./src/genbank";
 import { goodRange, parseAb1 } from "./src/ab1";
-import { annotate, newFeatures } from "./src/library";
+import { annotate, newFeatures, LIBRARY, type LibraryFeature } from "./src/library";
 import { addFeatures, freeName, plasmidNote } from "./src/note";
 import { parsePlasmid, type Plasmid } from "./src/plasmid";
 import type { Pair } from "./src/primer";
@@ -19,7 +19,13 @@ import { platesIn, primerRows, type Entry, type PrimerRow } from "./src/inventor
 import type { Plate } from "./src/plate";
 import { blast, fetchAccession, fetchAddgene, type Hit } from "./src/remote";
 import type { Guide } from "./src/crispr";
+import { loadCustomTables, type Custom } from "./src/custom-load";
+import { featuresCsv, primersCsv } from "./src/csv";
+import { mapSvg, svgSize } from "./src/svg";
+import { BUILT_IN, fill, type Template } from "./src/templates";
 
+
+const TEMPLATES = "Templates";
 const SEQUENCE_EXTS = ["gb", "gbk", "genbank", "ape", "fa", "fasta", "fna", "fsa", "seq", "txt"];
 const FOLDER = "Plasmids";
 const BOXES = "Boxes";
@@ -189,6 +195,141 @@ async function blastNote(path: string | null): Promise<void> {
   notify(t("blast.wrote", { count: result.hits.length }));
 }
 
+
+// ── What the lab added for itself ────────────────────────────────────────
+
+/** The parts the lab wrote into `Features.md`, kept beside the built-in
+ * library so annotating sees both. */
+let ownFeatures: readonly LibraryFeature[] = [];
+
+const library = (): readonly LibraryFeature[] => [...ownFeatures, ...LIBRARY];
+
+/** Reads the lab's own enzymes, parts and colours out of the vault. Called
+ * when MolBio starts and whenever one of those notes changes. */
+async function loadCustom(): Promise<Custom> {
+  const got = await loadCustomTables();
+  ownFeatures = got.features;
+  return got;
+}
+
+/** The lab's own tables, read again and said out loud. */
+async function reloadCustom(): Promise<void> {
+  const got = await loadCustom();
+  api.changed();
+  if (got.errors.length) {
+    notify(t("custom.trouble", { message: got.errors[0] }));
+    return;
+  }
+  notify(t("custom.loaded", {
+    enzymes: got.enzymes.length,
+    features: got.features.length,
+    colors: Object.keys(got.colors).length,
+  }));
+}
+
+// ── Writing files out ────────────────────────────────────────────────────
+
+/** Writes `text` beside the note, under a free name, and says where. */
+async function writeBeside(path: string, base: string, ext: string, text: string): Promise<string> {
+  const folder = path.split("/").slice(0, -1).join("/");
+  const taken = new Set<string>();
+  for await (const row of eachFile({ where: { field: "folder", value: folder }, select: ["name"], limit: 2000 })) {
+    if (row.name) taken.add(row.name.replace(new RegExp(`\\.${ext}$`), "").toLowerCase());
+  }
+  const name = freeName(base, taken);
+  const out = `${folder ? `${folder}/` : ""}${name}.${ext}`;
+  try {
+    await createFile(out, { text });
+  } catch {
+    await writeFile(out, { text });
+  }
+  return out;
+}
+
+/** The open note's plasmid as an SVG map beside it. */
+async function exportSvg(path: string | null): Promise<void> {
+  const p = await plasmidOf(path);
+  if (!p || !path) return;
+  const kind = await pick(
+    [
+      { id: "own", label: p.topology === "circular" ? t("svg.circular") : t("svg.linear") },
+      { id: "other", label: p.topology === "circular" ? t("svg.linear") : t("svg.circular") },
+    ],
+    { title: t("svg.pickTitle") },
+  );
+  if (!kind) return;
+  const asked: "circular" | "linear" = kind === "own"
+    ? (p.topology === "circular" ? "circular" : "linear")
+    : (p.topology === "circular" ? "linear" : "circular");
+  const text = mapSvg(p, { kind: asked });
+  const size = svgSize(p, { kind: asked });
+  const out = await writeBeside(path, `${p.name} map`, "svg", text);
+  await log(t("svg.logged", { name: p.name }), [path, out]);
+  notify(t("svg.wrote", { name: out, width: size.width, height: size.height }));
+}
+
+/** The open note's features, cut sites, fragments, primers or guides as a
+ * CSV file beside it. */
+async function exportCsv(path: string | null): Promise<void> {
+  if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return; }
+  const file = await readFile(path) as { text?: string };
+  const text = file.text ?? "";
+  const parsed = plasmidBlocks(text).map(parsePlasmid);
+  const plasmids = parsed.flatMap((r) => (r.ok ? [r.plasmid] : []));
+  const primers = primerRows(text);
+  const choices: { id: string; label: string; detail?: string }[] = [];
+  if (plasmids.length) choices.push({ id: "features", label: t("csv.features"), detail: t("csv.featuresDetail", { count: plasmids[0].features.length }) });
+  if (primers.length) choices.push({ id: "primers", label: t("csv.primers"), detail: t("csv.primersDetail", { count: primers.length }) });
+  if (!choices.length) { notify(t("csv.nothing")); return; }
+  const what = await pick(choices, { title: t("csv.pickTitle") });
+  if (!what) return;
+  const p = plasmids[0];
+  const body = what === "features" ? featuresCsv(p) : primersCsv(primers.map((row) => ({ note: p?.name ?? "", row })));
+  const out = await writeBeside(path, `${p?.name ?? "molbio"} ${what}`, "csv", body);
+  notify(t("csv.wrote", { name: out }));
+}
+
+/** Starts a note from a template, the lab's own or one of MolBio's. */
+async function fromTemplate(): Promise<void> {
+  const own: Template[] = [];
+  for await (const row of eachFile({ where: { field: "folder", value: TEMPLATES }, select: ["path", "basename"], limit: 200 })) {
+    if (row.basename) own.push({ id: row.path, title: row.basename, body: "" });
+  }
+  const items = [
+    ...own.map((x) => ({ id: x.id, label: x.title, detail: TEMPLATES })),
+    ...BUILT_IN.map((x) => ({ id: `builtin:${x.id}`, label: t(`template.${x.id}`), detail: t("template.builtIn") })),
+  ];
+  const chosen = await pick(items, { title: t("template.pickTitle") });
+  if (!chosen) return;
+  const name = await prompt(t("template.nameTitle"), {
+    placeholder: t("template.namePlaceholder"),
+    confirmLabel: t("template.create"),
+  }) as string | null;
+  if (!name || !name.trim()) return;
+
+  let body: string;
+  if (chosen.startsWith("builtin:")) {
+    body = BUILT_IN.find((x) => x.id === chosen.slice(8))?.body ?? "";
+  } else {
+    body = ((await readFile(chosen)) as { text?: string }).text ?? "";
+  }
+  const when = new Date();
+  const two = (x: number) => String(x).padStart(2, "0");
+  const text = fill(body, {
+    name: name.trim(),
+    date: `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}`,
+    time: `${two(when.getHours())}:${two(when.getMinutes())}`,
+  });
+  const folder = /molbio-kind:\s*plasmid/.test(text) ? FOLDER : /molbio-kind:\s*box/.test(text) ? BOXES : "";
+  const taken = await namesIn(folder);
+  const free = freeName(name.trim(), taken);
+  const out = `${folder ? `${folder}/` : ""}${free}.md`;
+  await createFile(out, { text });
+  await openFile(out);
+  await log(t("template.logged", { name: free }), [out]);
+  notify(t("import.made", { name: out }));
+}
+
 /** Writes a fresh plate or freezer box as a note of its own. */
 async function newBox(): Promise<void> {
   const name = await prompt(t("box.newTitle"), { placeholder: t("box.newPlaceholder"), confirmLabel: t("box.newConfirm") }) as string | null;
@@ -347,7 +488,7 @@ async function annotateNote(path: string | null): Promise<number> {
     const parsed = parsePlasmid(span.body);
     if (!parsed.ok || !parsed.plasmid.sequence) continue;
     const p = parsed.plasmid;
-    const fresh = newFeatures(annotate(p.sequence!, p.topology), p.features, p.length);
+    const fresh = newFeatures(annotate(p.sequence!, p.topology, library()), p.features, p.length);
     if (!fresh.length) continue;
     const list = fresh.slice(0, 12).map((f) => `${f.name} ${f.start.toLocaleString("en-US")}\u2013${f.end.toLocaleString("en-US")}`);
     if (fresh.length > list.length) list.push(t("annotate.more", { count: fresh.length - list.length }));
@@ -609,6 +750,15 @@ export const api = serve({
   notebook: () => openNotebook(),
   /** A line the library writes into today's entry. */
   note: (args: { what: string; links?: string[] }) => log(args.what, args.links ?? []),
+  /** What the lab added for itself; a panel registers it in its own
+   * runtime, which has read nothing of the vault itself. */
+  custom: (): Promise<Custom> => loadCustom(),
+  /** The workbench's CSV buttons for what it has worked out itself. */
+  saveCsv: (args: { path: string; what: "sites" | "fragments" | "guides"; csv: string; name: string }) =>
+    writeBeside(args.path, args.name, "csv", args.csv).then((out) => {
+      notify(t("csv.wrote", { name: out }));
+      return out;
+    }),
   /** The library's New box button. */
   newBox: () => newBox(),
   /** The library's buttons for bringing sequences in. */
@@ -617,8 +767,15 @@ export const api = serve({
   importTrace: () => importTrace(),
 });
 
-// The workbench reads again when a note changes.
-onVaultChanged(() => api.changed());
+// The workbench reads again when a note changes, and the lab's own tables
+// are read again when one of them is what changed.
+const OWN_NOTES = /(^|\/)(Enzymes|Features|Colours|Colors)\.md$/;
+onVaultChanged((batch) => {
+  api.changed();
+  if (batch.all || batch.changes.some((c) => OWN_NOTES.test(c.path))) void loadCustom();
+});
+
+void loadCustom();
 
 onCommand((id, context) => {
   const run = async () => {
@@ -634,6 +791,10 @@ onCommand((id, context) => {
       case "fetch-ncbi": return fetchFromNcbi();
       case "fetch-addgene": return fetchFromAddgene();
       case "blast": return blastNote(context.path);
+      case "export-svg": return exportSvg(context.path);
+      case "export-csv": return exportCsv(context.path);
+      case "new-from-template": return fromTemplate();
+      case "reload-custom": return reloadCustom();
       case "workbench": return;
       case "library": return;
     }

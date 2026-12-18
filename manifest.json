@@ -102,6 +102,24 @@
         "id": "blast",
         "title": "%cmd.blast%",
         "when": "noteOpen"
+      },
+      {
+        "id": "export-svg",
+        "title": "%cmd.exportSvg%",
+        "when": "noteOpen"
+      },
+      {
+        "id": "export-csv",
+        "title": "%cmd.exportCsv%",
+        "when": "noteOpen"
+      },
+      {
+        "id": "new-from-template",
+        "title": "%cmd.newFromTemplate%"
+      },
+      {
+        "id": "reload-custom",
+        "title": "%cmd.reloadCustom%"
       }
     ],
     "views": [

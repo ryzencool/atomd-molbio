@@ -106,6 +106,21 @@ wells:
   that the plasmid's bases leave the vault, and writes the hits into the
   note as a table.
 
+- **Export the map as SVG** writes the map beside the note as a file that
+  opens and prints anywhere (atomd gives a plugin no way to rasterize a
+  canvas, so there is no PNG); **Export a table as CSV…** writes the
+  features or the primers, and the Digest and CRISPR tabs write their
+  fragments, cut sites and guides the same way.
+- A lab's **own enzymes, parts and colours** live in plain tables: a note
+  called `Enzymes.md` (`| LabI | G^GATC_C |`, or `GGTCTC(1/5)` for a Type
+  IIS enzyme), `Features.md` (a name, a kind and the bases, which
+  auto-annotate then looks for) and `Colours.md` (a feature kind and a
+  colour). MolBio reads them when it starts and whenever one changes.
+- **New note from a template…** starts a note from one of your own, under
+  `Templates/`, or from MolBio's four — a plasmid, a cloning experiment, a
+  sequencing run, a freezer box — filling in `{{name}}`, `{{date}}` and
+  `{{time}}`.
+
 Commands: **Import a sequence file…** reads a GenBank or FASTA file in
 the vault into a plasmid note; **Import pasted sequence…** takes the same
 formats, or bases alone, pasted. **Export as GenBank** and **Export as
