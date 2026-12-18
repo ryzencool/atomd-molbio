@@ -3,6 +3,7 @@
 // `source` gives its note's path when the name isn't enough.
 import { parsePlasmid, type Plasmid } from "./plasmid";
 import { parseYaml, type Yaml } from "./yaml";
+import { readChoice } from "./enzymes";
 import type { Frame } from "./seq";
 
 export type Translation = Frame | "3forward" | "6frame" | null;
@@ -79,12 +80,7 @@ export function parseSequenceOptions(source: string): { ok: true; options: Seque
     }
   }
 
-  let restriction: SequenceOptions["restriction"] = null;
-  const r = raw.restriction;
-  if (r === "MCS" || r === "mcs") restriction = "MCS";
-  else if (r === "all" || r === "ALL") restriction = "all";
-  else if (typeof r === "string" && r.trim()) restriction = [r.trim()];
-  else if (Array.isArray(r)) restriction = r.map((x) => String(x).trim()).filter(Boolean);
+  const restriction = readChoice(raw.restriction);
 
   return {
     ok: true,

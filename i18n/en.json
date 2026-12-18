@@ -55,5 +55,13 @@
   "workbench.noFeatures": "No features",
   "workbench.noSequence": "No sequence",
   "workbench.unreadable": "Can't read this plasmid",
-  "workbench.noPlasmidBlock": "Its note has no plasmid block."
+  "workbench.noPlasmidBlock": "Its note has no plasmid block.",
+  "workbench.digest": "Digest",
+  "digest.ladder": "1 kb",
+  "digest.cut": "%{count} fragments",
+  "digest.uncut": "uncut",
+  "digest.pick": "Pick an enzyme to cut with",
+  "digest.noCutters": "None of the common enzymes cut this plasmid",
+  "digest.blunt": "blunt",
+  "digest.end": "end"
 }

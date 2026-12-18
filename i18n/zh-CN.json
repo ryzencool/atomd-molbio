@@ -55,5 +55,13 @@
   "workbench.noFeatures": "没有特征",
   "workbench.noSequence": "没有序列",
   "workbench.unreadable": "读不了这个质粒",
-  "workbench.noPlasmidBlock": "这篇笔记里没有质粒块。"
+  "workbench.noPlasmidBlock": "这篇笔记里没有质粒块。",
+  "workbench.digest": "酶切",
+  "digest.ladder": "1 kb",
+  "digest.cut": "%{count} 个片段",
+  "digest.uncut": "未切",
+  "digest.pick": "选一种酶来切",
+  "digest.noCutters": "常用酶都切不开这个质粒",
+  "digest.blunt": "平末端",
+  "digest.end": "末端"
 }

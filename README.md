@@ -14,6 +14,13 @@ Now:
   this one), `range: 396..454` shows part of it. A block of bases alone
   shows them as they are. Drag to select bases: length, GC, Tm and the
   translation of what is selected.
+- Restriction enzymes: 207 of them. `restriction: MCS` (the common
+  cloning set), `restriction: all`, or a list of names marks the cuts
+  through the bases of a `sequence` block; `enzymes:` does the same on a
+  `plasmid` map, which also lists where each one cuts.
+- The workbench's **Digest** tab cuts with the enzymes you pick and shows
+  the fragments and a gel beside a 1 kb ladder; what you pick also shows
+  on the map and the sequence.
 
 ````markdown
 ```plasmid

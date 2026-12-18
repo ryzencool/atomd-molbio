@@ -13,13 +13,18 @@ import { featureColor, gcContent, span, type Plasmid } from "../src/plasmid";
 import { gcShare, meltingTemp, translate } from "../src/seq";
 import type { SequenceOptions } from "../src/sequence-block";
 import { ink, Text } from "../src/ui";
+import { COMMON, findEnzyme, type Enzyme } from "../src/enzymes";
+import { bands, cutCounts, digest, findSites, LADDER_1KB, type End, type Site } from "../src/digest";
+import { Gel, type Lane } from "../src/gel";
 
 const bg = connect<typeof import("../App").api>();
 
 const notes = resource(() => bg.plasmids(), { reloadOn: [bg.changed] });
 const path = signal<string | null>(null);
-const tab = signal<"map" | "sequence">("map");
+const tab = signal<"map" | "sequence" | "digest">("map");
 const selected = signal(-1);
+/** The enzymes the digest tab has on; their cuts show on the map too. */
+const picked = signal<readonly string[]>([]);
 
 // The note picked, else the first the vault has.
 const current = computed(() => path() ?? notes()?.[0]?.path ?? null);
@@ -65,6 +70,26 @@ function Tab(props: { label: string; on: () => boolean; disabled?: boolean; onPr
       <NshText
         class={props.on() ? "font-semibold text-primary-foreground" : "text-foreground"}
         style={{ fontFamily: "system-ui", fontSize: 13, lineHeight: 19 }}
+      >
+        {props.label}
+      </NshText>
+    </View>
+  );
+}
+
+/** A small on/off chip, named for an enzyme and how often it cuts. */
+function Chip(props: { label: string; on: () => boolean; onPress: () => void; testID?: string }) {
+  return (
+    <View
+      role="button"
+      class="rounded-full border border-border px-2 py-1"
+      classList={{ "bg-primary border-primary": props.on() }}
+      onPress={props.onPress}
+      testID={props.testID}
+    >
+      <NshText
+        class={props.on() ? "font-semibold text-primary-foreground" : "text-foreground"}
+        style={{ fontFamily: "system-ui", fontSize: 12, lineHeight: 16 }}
       >
         {props.label}
       </NshText>
@@ -159,6 +184,93 @@ function Features(props: { plasmid: Plasmid }) {
   );
 }
 
+/** Which enzymes to offer: the common ones that cut this plasmid, fewest first. */
+function offered(p: Plasmid): { enzyme: Enzyme; count: number }[] {
+  if (!p.sequence) return [];
+  const topology = p.topology === "circular" ? "circular" : "linear";
+  const sites = findSites(p.sequence, COMMON, topology);
+  const counts = cutCounts(sites, COMMON);
+  return COMMON
+    .map((enzyme) => ({ enzyme, count: counts.get(enzyme.name) ?? 0 }))
+    .filter((e) => e.count > 0 && e.count <= 8)
+    .sort((a, b) => a.count - b.count || a.enzyme.name.localeCompare(b.enzyme.name));
+}
+
+/** The sites of the enzymes the digest tab has on. */
+function pickedSites(p: Plasmid): Site[] {
+  const names = picked();
+  if (!p.sequence || !names.length) return [];
+  const enzymes = names.map(findEnzyme).filter((e): e is Enzyme => !!e);
+  return findSites(p.sequence, enzymes, p.topology === "circular" ? "circular" : "linear");
+}
+
+function Digest(props: { plasmid: Plasmid }) {
+  const p = props.plasmid;
+  const choices = offered(p);
+  const topology = p.topology === "circular" ? "circular" : "linear";
+  const fragments = computed(() => {
+    const sites = pickedSites(p);
+    return sites.length ? digest(p.sequence!, sites, topology) : [];
+  });
+  const lanes = computed<Lane[]>(() => {
+    const f = fragments();
+    return [
+      { label: t("digest.ladder"), bands: LADDER_1KB.map((bp) => ({ bp, count: 1 })) },
+      { label: f.length ? t("digest.cut", { count: f.length }) : t("digest.uncut"), bands: f.length ? bands(f) : [{ bp: p.length, count: 1 }] },
+    ];
+  });
+  return (
+    <Column gap={10}>
+      {choices.length
+        ? <View class="flex-row flex-wrap gap-1.5">
+          {choices.map(({ enzyme, count }) => (
+            <Chip
+              label={count > 1 ? `${enzyme.name} \u00d7${count}` : enzyme.name}
+              on={() => picked().includes(enzyme.name)}
+              testID={`enzyme-${enzyme.name}`}
+              onPress={() => picked.set(
+                picked().includes(enzyme.name)
+                  ? picked().filter((n) => n !== enzyme.name)
+                  : [...picked(), enzyme.name],
+              )}
+            />
+          ))}
+        </View>
+        : <PanelText size="sm" tone="muted" text={t("digest.noCutters")} />}
+      <Gel lanes={() => lanes()} />
+      {() => {
+        const f = fragments();
+        if (!f.length) return <PanelText size="sm" tone="muted" text={t("digest.pick")} />;
+        return (
+          <Column gap={2}>
+            {f.map((frag) => (
+              <Row gap={8}>
+                <Text size="sm" weight="semibold" text={`${frag.length.toLocaleString("en-US")} bp`} />
+                <Text
+                  size="sm"
+                  tone="muted"
+                  text={[
+                    `${frag.start.toLocaleString("en-US")}\u2013${frag.end.toLocaleString("en-US")}`,
+                    endLabel(frag.left),
+                    endLabel(frag.right),
+                  ].join(" \u00b7 ")}
+                />
+              </Row>
+            ))}
+          </Column>
+        );
+      }}
+    </Column>
+  );
+}
+
+/** One end of a fragment: the enzyme, and what it left hanging. */
+function endLabel(end: End): string {
+  if (!end.enzyme) return t("digest.end");
+  if (!end.overhang) return `${end.enzyme} ${t("digest.blunt")}`;
+  return `${end.enzyme} ${end.side}' ${end.overhang}`;
+}
+
 function Middle(props: { plasmid: Plasmid }) {
   const p = props.plasmid;
   return (
@@ -176,11 +288,24 @@ function Middle(props: { plasmid: Plasmid }) {
           onPress={() => tab.set("sequence")}
           testID="tab-sequence"
         />
+        <Tab
+          label={t("workbench.digest")}
+          on={() => tab() === "digest" && !!p.sequence}
+          disabled={!p.sequence}
+          onPress={() => tab.set("digest")}
+          testID="tab-digest"
+        />
         <Button variant="ghost" label={t("workbench.openNote")} onPress={() => { const c = current(); if (c) void bg.open(c); }} testID="open-note" />
       </Row>
       {() => {
-        if (tab() === "map" || !p.sequence) return <MapCanvas plasmid={p} selected={selected} />;
-        return <SequenceBody m={buildModel(p, { ...SEQUENCE_OPTIONS, plasmid: p.name })} feature={selected} />;
+        if (tab() === "digest" && p.sequence) return <Digest plasmid={p} />;
+        if (tab() === "map" || !p.sequence) return <MapCanvas plasmid={p} selected={selected} sites={() => pickedSites(p)} />;
+        return (
+          <SequenceBody
+            m={buildModel(p, { ...SEQUENCE_OPTIONS, plasmid: p.name, restriction: picked().length ? [...picked()] : null })}
+            feature={selected}
+          />
+        );
       }}
     </Column>
   );

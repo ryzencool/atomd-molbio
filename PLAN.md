@@ -13,9 +13,9 @@ Two parts:
 |---|---|---|---|
 | 1 | `plasmid` block: circular and linear maps, hover, select, drag to turn | components | done |
 | 2 | Sequence core (IUPAC, reverse complement, translation, ORFs, GC) and the `sequence` block (bases, complement, six frames, feature tracks) | components | done |
-| 3 | Restriction enzymes (207), cut sites on maps and sequences, digest, gel | both | |
+| 3 | Restriction enzymes (207), cut sites on maps and sequences, digest, gel | both | done |
 | 4 | Import and export: GenBank and FASTA (SnapGene `.dna` still to do) | background | done |
-| 5 | Molecular workbench page: Map, Sequence, Properties side by side | background | |
+| 5 | Molecular workbench page: Map, Sequence, Properties side by side | background | done |
 | 6 | Auto-annotate from the feature library | background | |
 | 7 | Primer design, PCR | both | |
 | 8 | Cloning: Golden Gate, Gibson (overlap primers), ligation, Gateway | both | |

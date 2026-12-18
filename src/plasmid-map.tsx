@@ -8,10 +8,13 @@ import { Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
 import { featureColor, formatBp, gcContent, parsePlasmid, span, type Feature, type Plasmid } from "./plasmid";
 import {
-  angleOf, FONT_SIZE, heightFor, hit, LANE, laneRadius, linearLayout, circleLayout, pointerAngle, strandArrow,
+  angleOf, FONT_SIZE, heightFor, hit, LABEL_LINE, LANE, laneRadius, linearLayout, circleLayout, pointerAngle, strandArrow,
   type CircleLayout, type Layout, type LinearLayout,
 } from "./map";
 import { alpha, ink, Text, type Ink } from "./ui";
+import { chooseEnzymes, readChoice } from "./enzymes";
+import { findSites, type Site } from "./digest";
+import { parseYaml, type Yaml } from "./yaml";
 
 const FONT = `${FONT_SIZE}px system-ui`;
 const FONT_BOLD = `600 ${FONT_SIZE}px system-ui`;
@@ -41,6 +44,39 @@ function arcArrow(cx: CanvasRenderingContext2D, l: CircleLayout, p: Plasmid, i: 
     cx.arc(l.cx, l.cy, r - half, a1, a0, true);
   }
   cx.closePath();
+}
+
+/** A cut mark across the backbone, the enzyme named outside it. */
+function drawCircularSites(cx: CanvasRenderingContext2D, p: Plasmid, l: CircleLayout, rotation: number, sites: readonly Site[], c: Ink) {
+  cx.font = `${FONT_SIZE - 1}px system-ui`;
+  cx.textBaseline = "middle";
+  // The feature names are already out there: an enzyme name gives way to them.
+  const placed: { x: number; y: number; w: number }[] = l.labels.map((lb) => ({
+    x: lb.right ? lb.x + 4 : lb.x - 4 - lb.w,
+    y: lb.y,
+    w: lb.w,
+  }));
+  for (const s of sites) {
+    const a = angleOf(s.start, p.length, rotation);
+    const cos = Math.cos(a), sin = Math.sin(a);
+    cx.strokeStyle = c.danger;
+    cx.lineWidth = 1;
+    cx.beginPath();
+    cx.moveTo(l.cx + (l.r - LANE / 2 - 2) * cos, l.cy + (l.r - LANE / 2 - 2) * sin);
+    cx.lineTo(l.cx + (l.r + LANE / 2 + 4) * cos, l.cy + (l.r + LANE / 2 + 4) * sin);
+    cx.stroke();
+    // The name sits just beyond the mark, and is dropped where one already is.
+    const label = s.enzyme.name;
+    const w = cx.measureText(label).width;
+    const right = cos >= 0;
+    const x = l.cx + (l.r + LANE / 2 + 7) * cos + (right ? 0 : -w);
+    const y = l.cy + (l.r + LANE / 2 + 7) * sin;
+    if (placed.some((q) => Math.abs(q.y - y) < LABEL_LINE - 3 && x < q.x + q.w + 4 && q.x < x + w + 4)) continue;
+    placed.push({ x, y, w });
+    cx.fillStyle = c.danger;
+    cx.textAlign = "left";
+    cx.fillText(label, x, y);
+  }
 }
 
 function drawCircular(cx: CanvasRenderingContext2D, p: Plasmid, l: CircleLayout, rotation: number, hover: number, selected: number, c: Ink) {
@@ -119,6 +155,28 @@ function drawCircular(cx: CanvasRenderingContext2D, p: Plasmid, l: CircleLayout,
   }
 }
 
+function drawLinearSites(cx: CanvasRenderingContext2D, p: Plasmid, l: LinearLayout, sites: readonly Site[], c: Ink) {
+  const px = (b: number) => l.x0 + ((b - 1) / Math.max(1, p.length - 1)) * (l.x1 - l.x0);
+  cx.font = `${FONT_SIZE - 1}px system-ui`;
+  cx.textBaseline = "bottom";
+  cx.textAlign = "center";
+  let taken = -Infinity;
+  for (const s of [...sites].sort((a, b) => a.start - b.start)) {
+    const x = px(s.start);
+    cx.strokeStyle = c.danger;
+    cx.lineWidth = 1;
+    cx.beginPath();
+    cx.moveTo(x, l.axisY - 4);
+    cx.lineTo(x, l.axisY + 6);
+    cx.stroke();
+    const w = cx.measureText(s.enzyme.name).width;
+    if (x - w / 2 < taken + 4) continue;
+    taken = x + w / 2;
+    cx.fillStyle = c.danger;
+    cx.fillText(s.enzyme.name, x, l.axisY - 20);
+  }
+}
+
 function drawLinear(cx: CanvasRenderingContext2D, p: Plasmid, l: LinearLayout, hover: number, selected: number, c: Ink) {
   cx.strokeStyle = c.muted;
   cx.lineWidth = 1;
@@ -183,7 +241,7 @@ function drawLinear(cx: CanvasRenderingContext2D, p: Plasmid, l: LinearLayout, h
 
 /** The map itself: a canvas that draws `plasmid` and takes the pointer.
  * `selected` is shared, so a workbench's list and its map agree on it. */
-export function MapCanvas(props: { plasmid: Plasmid; selected: Signal<number>; hovered?: Signal<number>; height?: Accessor<number> }) {
+export function MapCanvas(props: { plasmid: Plasmid; selected: Signal<number>; hovered?: Signal<number>; height?: Accessor<number>; sites?: Accessor<readonly Site[]> }) {
   const p = props.plasmid;
   const width = signal(0);
   const rotation = signal(0);
@@ -237,8 +295,14 @@ export function MapCanvas(props: { plasmid: Plasmid; selected: Signal<number>; h
             const l = layout();
             if (!l) return;
             const c = ink();
-            if (l.kind === "circular") drawCircular(cx, p, l, rotation(), hover(), props.selected(), c);
-            else drawLinear(cx, p, l, hover(), props.selected(), c);
+            const sites = props.sites?.() ?? [];
+            if (l.kind === "circular") {
+              drawCircular(cx, p, l, rotation(), hover(), props.selected(), c);
+              if (sites.length) drawCircularSites(cx, p, l, rotation(), sites, c);
+            } else {
+              drawLinear(cx, p, l, hover(), props.selected(), c);
+              if (sites.length) drawLinearSites(cx, p, l, sites, c);
+            }
           }}
         />
       ) : null)}
@@ -263,6 +327,30 @@ export function featureLine(f: Feature, length: number): string {
   return [f.type, range, `${span(f, length).toLocaleString("en-US")} bp`, strandArrow(f), f.notes].filter(Boolean).join(" \u00b7 ");
 }
 
+/** The cuts a `plasmid` block asks for with `enzymes:`; none without a sequence. */
+function mapSites(source: string, p: Plasmid): Site[] {
+  if (!p.sequence) return [];
+  let raw: Yaml;
+  try { raw = parseYaml(source); } catch { return []; }
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const choice = readChoice(raw.enzymes ?? raw.restriction);
+  if (!choice) return [];
+  return findSites(p.sequence, chooseEnzymes(choice), p.topology === "circular" ? "circular" : "linear");
+}
+
+/** Where each enzyme cuts, in one line: `EcoRI 284 · PvuII 52, 374`. */
+export function siteLine(sites: readonly Site[]): string {
+  const by = new Map<string, number[]>();
+  for (const s of sites) {
+    const list = by.get(s.enzyme.name);
+    if (list) list.push(s.start);
+    else by.set(s.enzyme.name, [s.start]);
+  }
+  return [...by.entries()]
+    .map(([name, at]) => `${name} ${at.sort((a, b) => a - b).map((n) => n.toLocaleString("en-US")).join(", ")}`)
+    .join(" \u00b7 ");
+}
+
 export function PlasmidMap(props: BlockProps) {
   const parsed = parsePlasmid(props.source ?? "");
   if (!parsed.ok) {
@@ -276,13 +364,15 @@ export function PlasmidMap(props: BlockProps) {
   const hover = signal(-1);
   const selected = signal(-1);
   const shown = computed(() => (hover() >= 0 ? hover() : selected()));
+  const sites = mapSites(props.source ?? "", p);
   return (
     <Column gap={6}>
       <Row gap={8}>
         <Text weight="semibold" text={p.name} />
         <Text size="sm" tone="muted" text={plasmidSummary(p)} />
       </Row>
-      <MapCanvas plasmid={p} selected={selected} hovered={hover} />
+      <MapCanvas plasmid={p} selected={selected} hovered={hover} sites={() => sites} />
+      {sites.length ? <Text size="sm" tone="muted" text={siteLine(sites)} /> : null}
       {() => {
         const i = shown();
         if (i < 0) return <Text size="sm" tone="muted" text=" " />;

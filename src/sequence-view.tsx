@@ -9,6 +9,8 @@ import { Button, Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
 import { featureColor, lanes, type Feature, type Plasmid } from "./plasmid";
 import { complement, findOrfs, frameResidues, gcProfile, gcShare, meltingTemp, translate, type Frame } from "./seq";
+import { chooseEnzymes } from "./enzymes";
+import { findSites, type Site } from "./digest";
 import { frames, parseSequenceOptions, plasmidIn, type SequenceOptions } from "./sequence-block";
 import { alpha, FONT_MONO, ink, Text, type Ink } from "./ui";
 
@@ -19,6 +21,7 @@ const SEQ_H = 17;
 const FRAME_H = 15;
 const LANE_H = 14;
 const GC_H = 16;
+const SITE_H = 15;
 const PAD = 5;
 const PAGE_ROWS = 100;
 
@@ -38,6 +41,8 @@ type Model = {
   orfFrom: number; // index in `features` where ORFs start
   lane: number[];
   gc: Float32Array | null;
+  /** Restriction sites to mark, when the block asks for them. */
+  sites: Site[];
 };
 
 export function buildModel(p: Plasmid, options: SequenceOptions): Model {
@@ -59,6 +64,9 @@ export function buildModel(p: Plasmid, options: SequenceOptions): Model {
     features, orfFrom: shown.length,
     lane: [...lanes(shown, p.length, p.topology === "circular"), ...lanes(orfs, p.length, false).map((l) => l + 1000)],
     gc: options.gc ? gcProfile(seq, options.gcWindow) : null,
+    sites: options.restriction
+      ? findSites(seq, chooseEnzymes(options.restriction), p.topology === "circular" ? "circular" : "linear")
+      : [],
   };
 }
 
@@ -90,18 +98,28 @@ function basesPerRow(m: Model, width: number): number {
   return Math.max(10, Math.floor((room + GROUP_GAP) / per10) * 10);
 }
 
-type RowGeom = { a: number; b: number; pieces: Piece[]; lanes: number; seqY: number; compY: number; revY: number; laneY: number; gcY: number; h: number };
+type RowGeom = { a: number; b: number; pieces: Piece[]; sites: Site[]; lanes: number; siteY: number; fwdY: number; seqY: number; compY: number; revY: number; laneY: number; gcY: number; h: number };
+
+/** The cuts that fall inside a row, left to right. A cut sits between two bases. */
+function sitesIn(m: Model, a: number, b: number): Site[] {
+  return m.sites
+    .filter((s) => s.topCut >= a - 1 && s.topCut <= b)
+    .sort((x, y) => x.topCut - y.topCut || x.enzyme.name.localeCompare(y.enzyme.name));
+}
 
 function rowGeom(m: Model, a: number, b: number): RowGeom {
   const pieces = piecesIn(m, a, b);
+  const sites = sitesIn(m, a, b);
   const laneCount = pieces.reduce((n, p) => Math.max(n, p.lane + 1), 0);
-  let y = PAD + m.fwd.length * FRAME_H;
+  let y = PAD;
+  const siteY = y; if (sites.length) y += SITE_H;
+  const fwdY = y; y += m.fwd.length * FRAME_H;
   const seqY = y; y += SEQ_H;
   const compY = y; if (m.options.complement) y += SEQ_H;
   const revY = y; y += m.rev.length * FRAME_H;
   const laneY = y + (laneCount ? 3 : 0); y = laneY + laneCount * LANE_H;
   const gcY = y; if (m.gc) y += GC_H;
-  return { a, b, pieces, lanes: laneCount, seqY, compY, revY, laneY, gcY, h: y + PAD };
+  return { a, b, pieces, sites, lanes: laneCount, siteY, fwdY, seqY, compY, revY, laneY, gcY, h: y + PAD };
 }
 
 /** The base (1-based) under `x` in a row starting at `a`, clamped to it. */
@@ -177,7 +195,7 @@ function drawRow(cx: CanvasRenderingContext2D, m: Model, g: RowGeom, sel: [numbe
     cx.fillStyle = c.faint;
     cx.fillText(f > 0 ? `+${f}` : `${f}`, 2, y + FRAME_H / 2);
   };
-  m.fwd.forEach((f, k) => frame(f, PAD + k * FRAME_H));
+  m.fwd.forEach((f, k) => frame(f, g.fwdY + k * FRAME_H));
   m.rev.forEach((f, k) => frame(f, g.revY + k * FRAME_H));
 
   // Features.
@@ -213,6 +231,33 @@ function drawRow(cx: CanvasRenderingContext2D, m: Model, g: RowGeom, sel: [numbe
       cx.textAlign = "left";
       cx.fillText(f.name, x0 + 4, y0 + h / 2 + 0.5);
     }
+  }
+
+  // Restriction sites: a line down through the bases where the top strand is
+  // nicked, the enzyme named above it. Names that would collide are dropped.
+  if (g.sites.length) {
+    const bottom = m.options.complement ? g.compY + SEQ_H : g.seqY + SEQ_H;
+    cx.font = `10px system-ui`;
+    cx.textBaseline = "middle";
+    let taken = -Infinity;
+    for (const site of g.sites) {
+      const cut = site.topCut;
+      const at = cut + 1 <= g.b ? x(cut + 1) : x(g.b) + CHAR_W;
+      cx.strokeStyle = alpha(c.danger, 0.55);
+      cx.lineWidth = 1;
+      cx.beginPath();
+      cx.moveTo(at, g.siteY + SITE_H - 3);
+      cx.lineTo(at, bottom);
+      cx.stroke();
+      const label = `${site.enzyme.name} ${site.start.toLocaleString("en-US")}`;
+      const w = cx.measureText(label).width;
+      if (at - w / 2 < taken + 4) continue;
+      taken = at + w / 2;
+      cx.fillStyle = c.muted;
+      cx.textAlign = "center";
+      cx.fillText(label, at, g.siteY + SITE_H / 2 - 2);
+    }
+    cx.textAlign = "left";
   }
 
   // GC: a bar per base, the 50% line through them.
