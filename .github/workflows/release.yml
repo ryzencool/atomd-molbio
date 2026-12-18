@@ -21,8 +21,8 @@ env:
   # atomd's own build tool, which builds the components part (the code that
   # draws in atomd's engine). Pinned by version and digest, as the plugin
   # registry pins it, and downloaded from the same public mirror.
-  ATOMD_BUILD_VERSION: 0.2.0
-  ATOMD_BUILD_SHA256: 0610aefbfc4460f81d7cbf709ffa8308663f244baebd545fcd4a3cc8311f7b13
+  ATOMD_BUILD_VERSION: 0.3.0
+  ATOMD_BUILD_SHA256: 4f59bcbad2dfbc66fc3ac969021bac78eafc395be23bd67fec9dc09bb07ad629
   # The app a components part is an extension of.
   ATOMD_APP_ID: com.shanks.atomd
 
