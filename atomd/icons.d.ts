@@ -126,6 +126,7 @@ export type IconName =
   | "redo"
   | "refresh"
   | "return"
+  | "ribbon"
   | "rotate"
   | "row-minus"
   | "row-plus"

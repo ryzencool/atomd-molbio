@@ -885,6 +885,22 @@ export function block(language: string, render: (block: CodeBlock) => Child) {
   });
 }
 
+/** A formula atomd asks the plugin to draw (`contributes.math`). */
+export type Formula = { key: string; tex: string; display: boolean; path: string };
+/** A formula's picture: a `data:` image, its size in em of the text around
+ * it, its foot `baseline` em below the line's baseline; or why it can't be
+ * drawn. */
+export type FormulaPicture = { src: string; width: number; height: number; baseline?: number } | { error: string };
+
+/** Draws every formula (`$…$`, `$$…$$`) in notes (`contributes.math`). */
+export function math(render: (formula: Formula) => FormulaPicture | Promise<FormulaPicture>) {
+  host.on<Formula>("atomd.math.render", async (f) => {
+    let picture: FormulaPicture;
+    try { picture = await render(f); } catch (e) { picture = { error: String(e) }; }
+    host.post("atomd.ui.math", { key: f.key, ...picture });
+  });
+}
+
 function showBlock(b: { key: string }, draw: () => Child) {
   const route = `block:${b.key}`;
   keepBlock(route);

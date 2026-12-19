@@ -17,7 +17,7 @@ permissions:
 env:
   # The NSH runtime atomd embeds. A newer CLI stamps packages that older
   # atomd builds refuse to load.
-  NSH_VERSION: v0.10.0
+  NSH_VERSION: v0.10.1
   # atomd's own build tool, which builds the components part (the code that
   # draws in atomd's engine). Pinned by version and digest, as the plugin
   # registry pins it, and downloaded from the same public mirror.

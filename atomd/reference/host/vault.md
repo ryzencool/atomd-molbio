@@ -242,3 +242,12 @@ Writes under a heading of a note (API 1.64). Use call. Grant via name or matchin
 Data: { path: string; heading: string; text: string; level?: number; create?: boolean }
 Result: null
 ```
+
+### atomd.vault.relink
+
+Changes where links to a file lead in notes (API 1.67). Use call. Grant via name or matching pattern in capabilities.host.
+
+```ts
+Data: { path: string; from: string; to: string }
+Result: { path: string; count: number; hash: string }
+```

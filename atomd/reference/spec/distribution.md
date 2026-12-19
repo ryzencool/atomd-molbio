@@ -23,9 +23,9 @@ files. Every package is verified whichever source served it.
 | `<registry>/plugins.json` | `[{id, name, author, description, repo}]`, in Settings → Plugins → Browse community plugins |
 | `<registry>/revocations.json` | an NSH revocation list signed by the root (`nsh revoke`) |
 | `https://raw.githubusercontent.com/<repo>/HEAD/manifest.json` | the latest version |
-| `https://github.com/<repo>/releases/download/<version>/manifest.json`, `…/plugin.nshpkg` | a release |
+| `https://github.com/<repo>/releases/download/<version>/manifest.json`, `…/plugin.nshpkg`, `…/components.nshpkg` | a release |
 | `<registry>/hosted/<id>/…` | a hosted plugin's source, README and icon |
-| `https://github.com/<registry repo>/releases/download/<id>@<version>/manifest.json`, `…/plugin.nshpkg` | a hosted plugin's release |
+| `https://github.com/<registry repo>/releases/download/<id>@<version>/manifest.json`, `…/plugin.nshpkg`, `…/components.nshpkg` | a hosted plugin's release |
 
 **Hosted plugins** have no repo of their own: their source lives in the
 registry under `hosted/<id>/` and their entry is
@@ -46,13 +46,20 @@ hosted entries skip them.
   other way can't switch it. The registry keeps one id hosted or
   independent, never both.
 - **Install**: atomd reads the latest manifest (refusing one that needs a
-  newer atomd), downloads the release's two files, verifies the package,
+  newer atomd), downloads the release's files, verifies the package,
   its ids, version and signer, then moves the folder into
-  `<data>/atomd/plugins/<id>/` whole. It starts off.
+  `<data>/atomd/plugins/<id>/` whole. It starts off. A manifest with a
+  `components` part brings `components.nshpkg` as well, verified the same
+  way for its own id and the plugin's version and signed by the same key;
+  atomd then writes it where NSH loads extensions from and says the blocks
+  come at the next launch (`docs/plugin-components.md` 6). On a phone,
+  where NSH has no extension packages, it is neither downloaded nor
+  installed.
 - **Update**: offered when the latest version is newer than the installed
   signed release. Changed permissions wait to be allowed (above).
 - **Uninstall**: removes `<data>/atomd/plugins/<id>/` (never a vault's
-  plugins) and its approval. `plugin-data/<id>` stays.
+  plugins), its approval and its staged components part (gone at the next
+  launch too). `plugin-data/<id>` stays.
 - **Revocations**: at launch atomd applies the list cached in
   `trust/revocations.json`, then fetches the registry's. A revoked package
   or release key fails verification: the plugin isn't loaded and Settings
@@ -68,9 +75,11 @@ repos in it:
   repos/<owner>/<name>/manifest.json
   repos/<owner>/<name>/releases/<version>/manifest.json
   repos/<owner>/<name>/releases/<version>/plugin.nshpkg
+  repos/<owner>/<name>/releases/<version>/components.nshpkg   (with a components part)
   hosted/<id>/manifest.json
   hosted/<id>/releases/<version>/manifest.json
   hosted/<id>/releases/<version>/plugin.nshpkg
+  hosted/<id>/releases/<version>/components.nshpkg            (with a components part)
 ```
 
 Debug builds also trust the roots in `ATOMD_PLUGIN_ROOTS` (base64 public

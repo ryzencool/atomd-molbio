@@ -271,6 +271,37 @@ export const onNoteHeaderPress = (fn: (id: string, path: string) => void) =>
     if (e.view === "header" && e.action === "press" && e.path) fn(e.id, e.path);
   });
 
+/** A press on one of your `editorMarks` that has `press` (API 1.69). */
+export interface MarkPress {
+  /** The mark's id in your manifest. */
+  id: string;
+  /** The same for the same mark and text. */
+  key: string;
+  /** The note it is in. */
+  path: string;
+  /** The match: where it is at `version`, its text and named groups. */
+  version: number;
+  from: number;
+  to: number;
+  text: string;
+  groups: Record<string, string>;
+}
+
+/** Mark `id` of your `editorMarks` (with `press: true`) was pressed (API 1.69). */
+export const onMarkPress = (id: string, fn: (press: MarkPress) => void) =>
+  host.on<MarkPress>("atomd.editor.markPress", (d) => {
+    if (d.id === id) fn(d);
+  });
+
+/** Puts `text` in place of the pressed mark, as one undo step, moved
+ * through what the user typed since. Needs `atomd.editor.transaction`. */
+export const replaceMark = (press: MarkPress, text: string) =>
+  call("atomd.editor.transaction", {
+    path: press.path,
+    version: press.version,
+    changes: [{ from: press.from, to: press.to, text }],
+  });
+
 /** The user ran one of the commands in your manifest (quick open, a hotkey or a menu). */
 export const onCommand = (fn: (id: string, context: CommandContext) => void) =>
   host.on<{ id: string; context: CommandContext }>("atomd.command", (d) =>
@@ -668,6 +699,22 @@ export const onPaste = (fn: (p: Paste) => string | boolean | void | Promise<stri
       }).catch(() => {});
     }
   });
+
+/** Files pasted, dropped or picked into a note, already saved and linked there (`contributes.attachments`). */
+export type AttachmentAdded = {
+  note: string;
+  files: { path: string; name: string; mime: string; size: number }[];
+  source: "paste" | "drop" | "pick";
+};
+
+/** Hears of the files added to notes (`contributes.attachments`, API 1.67). Nothing waits for the handler: change
+ * where their links lead with `relink`. */
+export const onAttachment = (fn: (e: AttachmentAdded) => void | Promise<void>) =>
+  host.on<AttachmentAdded>("atomd.attachment.added", fn);
+
+/** In note `path`, the links, images and embeds that lead to `from` (a vault path or an http(s) address) lead to
+ * `to` instead: another file of the vault, or a web address (API 1.67). */
+export const relink = (path: string, from: string, to: string) => call("atomd.vault.relink", { path, from, to });
 
 /** Hears Save (⌘S) first (`contributes.willSave`): the note is saved once the handler is done, or after a second. */
 export const onWillSave = (fn: (e: { seq: number; path: string; version: number }) => void | Promise<void>) =>

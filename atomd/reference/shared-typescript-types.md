@@ -119,10 +119,22 @@ export type AudioApp = { pid: number; id: string; name: string; input: boolean; 
  * @since API 1.50
  */
 export type AiModel = { id: string; name: string; provider: string; tools: boolean; vision: boolean; reasoning: boolean; context?: number };
-/** One turn of a chat.
+/** One turn of a chat: its text, or (API 1.68) its parts, text and images.
  * @since API 1.50
  */
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string | ChatPart[] };
+/** A piece of a turn: text, or an image for a model that sees (`vision`), only in a user turn: base64 `data` with its `mime`, or a file, `from` its own folder or `path` in the vault (with `atomd.vault.read`). 8 images a chat, 20 MB each.
+ * @since API 1.68
+ */
+export type ChatPart = { type: "text"; text: string } | { type: "image"; data?: string; mime?: string; from?: string; path?: string };
+/** A model of Settings → AI that makes vectors; `id` is "provider/model".
+ * @since API 1.68
+ */
+export type EmbedModel = { id: string; name: string; provider: string };
+/** The vectors, one for each text and in its order.
+ * @since API 1.68
+ */
+export type Embedded = { vectors: number[][]; model: string; usage?: { input: number } };
 /** A model's whole reply, and the tokens it took.
  * @since API 1.50
  */
@@ -1148,7 +1160,7 @@ export interface HostCalls {
   /** Chats with your AI models.
    * @since API 1.50
    */
-  "atomd.ai.models": { data: void; result: AiModel[] };
+  "atomd.ai.models": { data: { kind?: "chat" | "embed" } | void; result: AiModel[] | EmbedModel[] };
   /** Chats with your AI models.
    * @since API 1.50
    */
@@ -1157,6 +1169,10 @@ export interface HostCalls {
    * @since API 1.50
    */
   "atomd.ai.cancel": { data: { id: number }; result: null };
+  /** Turns text into vectors with your AI models.
+   * @since API 1.68
+   */
+  "atomd.ai.embed": { data: { input: string | string[]; model?: string; dimensions?: number }; result: Embedded };
   /** Checks UI specs.
    * @since API 1.55
    */
@@ -1209,6 +1225,26 @@ export interface HostCalls {
    * @since API 1.64
    */
   "atomd.ui.setBlockState": { data: { key: string; state: unknown }; result: null };
+  /** Changes where links to a file lead in notes.
+   * @since API 1.67
+   */
+  "atomd.vault.relink": { data: { path: string; from: string; to: string }; result: { path: string; count: number; hash: string } };
+  /** Exports notes as files of its kind.
+   * @since API 1.67
+   */
+  "atomd.export.done": { data: { seq: number; data?: string; from?: string; error?: string }; result: null };
+  /** Draws its blocks in exported notes.
+   * @since API 1.67
+   */
+  "atomd.export.block": { data: { seq: number; items: { key: string; src?: string; text?: string }[] }; result: null };
+  /** Keeps your vault's synced data in a storage of its own.
+   * @since API 1.67
+   */
+  "atomd.sync.reply": { data: { seq: number; data?: string | null; entries?: { key: string; size: number; modified?: number }[]; size?: number | null; folders?: string[]; error?: { kind: "transient" | "busy" | "unavailable" | "auth" | "quota" | "permanent"; message: string; retryAfter?: number } }; result: null };
+  /** Sees which part of the open note shows.
+   * @since API 1.70
+   */
+  "atomd.editor.visibleRange": { data: { path: string }; result: { from: number; to: number } | null };
 }
 
 /** Posts (`host.post(name, data)`), without a result. */
@@ -1261,5 +1297,9 @@ export interface HostPosts {
    * @since API 1.56
    */
   "atomd.agent.toolUpdate": Pick<HostCalls["atomd.agent.toolUpdate"], "data">;
+  /** Draws the formulas in notes.
+   * @since API 1.67
+   */
+  "atomd.ui.math": { data: { key: string; src: string; width: number; height: number; baseline?: number } | { key: string; error: string } };
 }
 ```
