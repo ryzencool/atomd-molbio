@@ -8,7 +8,7 @@
   "repo": "ryzencool/atomd-molbio",
   "icon": "icon.svg",
   "api": 1,
-  "minApi": "1.74",
+  "minApi": "1.75",
   "minAtomdVersion": "1.12.0",
   "components": {
     "source": "components.tsx",
@@ -81,17 +81,17 @@
       {
         "id": "annotate",
         "title": "%cmd.annotate%",
-        "when": "documentOpen"
+        "when": "documentExtension == 'md'"
       },
       {
         "id": "export-genbank",
         "title": "%cmd.exportGenBank%",
-        "when": "documentOpen"
+        "when": "documentExtension == 'md'"
       },
       {
         "id": "export-fasta",
         "title": "%cmd.exportFasta%",
-        "when": "documentOpen"
+        "when": "documentExtension == 'md'"
       },
       {
         "id": "notebook",
@@ -112,17 +112,17 @@
       {
         "id": "blast",
         "title": "%cmd.blast%",
-        "when": "documentOpen"
+        "when": "documentExtension == 'md'"
       },
       {
         "id": "export-svg",
         "title": "%cmd.exportSvg%",
-        "when": "documentOpen"
+        "when": "documentExtension == 'md'"
       },
       {
         "id": "export-csv",
         "title": "%cmd.exportCsv%",
-        "when": "documentOpen"
+        "when": "documentExtension == 'md'"
       },
       {
         "id": "new-from-template",
