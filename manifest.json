@@ -8,7 +8,7 @@
   "repo": "ryzencool/atomd-molbio",
   "icon": "icon.svg",
   "api": 1,
-  "minApi": "1.66",
+  "minApi": "1.74",
   "minAtomdVersion": "1.12.0",
   "components": {
     "source": "components.tsx",
@@ -20,7 +20,7 @@
         "id": "plasmid",
         "title": "%plasmid.title%",
         "surfaces": [
-          "note"
+          "markdown"
         ],
         "component": "PlasmidMap"
       },
@@ -28,7 +28,7 @@
         "id": "sequence",
         "title": "%sequence.title%",
         "surfaces": [
-          "note"
+          "markdown"
         ],
         "component": "SequenceView"
       },
@@ -36,7 +36,7 @@
         "id": "alignment",
         "title": "%alignment.title%",
         "surfaces": [
-          "note"
+          "markdown"
         ],
         "component": "AlignmentView"
       },
@@ -44,7 +44,7 @@
         "id": "trace",
         "title": "%trace.title%",
         "surfaces": [
-          "note"
+          "markdown"
         ],
         "component": "TraceView"
       },
@@ -52,7 +52,7 @@
         "id": "plate",
         "title": "%plate.title%",
         "surfaces": [
-          "note"
+          "markdown"
         ],
         "component": "PlateView"
       },
@@ -60,7 +60,7 @@
         "id": "structure",
         "title": "%structure.title%",
         "surfaces": [
-          "note"
+          "markdown"
         ],
         "component": "StructureView"
       }
@@ -81,17 +81,17 @@
       {
         "id": "annotate",
         "title": "%cmd.annotate%",
-        "when": "noteOpen"
+        "when": "documentOpen"
       },
       {
         "id": "export-genbank",
         "title": "%cmd.exportGenBank%",
-        "when": "noteOpen"
+        "when": "documentOpen"
       },
       {
         "id": "export-fasta",
         "title": "%cmd.exportFasta%",
-        "when": "noteOpen"
+        "when": "documentOpen"
       },
       {
         "id": "notebook",
@@ -112,17 +112,17 @@
       {
         "id": "blast",
         "title": "%cmd.blast%",
-        "when": "noteOpen"
+        "when": "documentOpen"
       },
       {
         "id": "export-svg",
         "title": "%cmd.exportSvg%",
-        "when": "noteOpen"
+        "when": "documentOpen"
       },
       {
         "id": "export-csv",
         "title": "%cmd.exportCsv%",
-        "when": "noteOpen"
+        "when": "documentOpen"
       },
       {
         "id": "new-from-template",
