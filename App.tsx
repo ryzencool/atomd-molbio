@@ -4,8 +4,7 @@
 import "./atomd/assets";
 import { gunzipSync } from "zlib";
 import {
-  confirm, createFile, eachFile, notify, onCommand, onVaultChanged, openFile, pick, prompt,
-  agentTools, readFile, serve, setStatus, t, writeFile,
+  serve, t, dialog, vault, toast, commands, workspace, agent, statusBar,
 } from "atomd";
 import { looksLikeFasta, parseFasta, writeFasta } from "./src/fasta";
 import { parseGenBank, writeGenBank } from "./src/genbank";
@@ -61,7 +60,7 @@ function readSequenceText(text: string, fallbackName: string): Imported[] | { er
 /** The names already taken in `folder`, lower case. */
 async function namesIn(folder: string): Promise<Set<string>> {
   const taken = new Set<string>();
-  for await (const row of eachFile({ where: { field: "folder", value: folder }, select: ["basename"], limit: 2000 })) {
+  for await (const row of vault.eachFile({ where: { field: "folder", value: folder }, select: ["basename"], limit: 2000 })) {
     if (row.basename) taken.add(row.basename.toLowerCase());
   }
   return taken;
@@ -71,7 +70,7 @@ async function namesIn(folder: string): Promise<Set<string>> {
 async function todaysEntry(when: Date): Promise<{ path: string; text: string; fresh: boolean }> {
   const path = entryPath(when);
   try {
-    const file = await readFile(path) as { text?: string };
+    const file = await vault.read(path) as { text?: string };
     if (typeof file.text === "string") return { path, text: file.text, fresh: false };
   } catch {
     // Not there yet.
@@ -85,8 +84,8 @@ async function log(what: string, links: string[] = []): Promise<void> {
     const when = new Date();
     const entry = await todaysEntry(when);
     const text = addToLog(entry.text, logLine(when, what, links), t("notebook.log"));
-    if (entry.fresh) await createFile(entry.path, { text });
-    else await writeFile(entry.path, { text });
+    if (entry.fresh) await vault.create(entry.path, { text });
+    else await vault.write(entry.path, { text });
   } catch {
     // The notebook is a courtesy; never let it undo the work itself.
   }
@@ -95,8 +94,8 @@ async function log(what: string, links: string[] = []): Promise<void> {
 /** Opens today's entry, making it when it isn't there. */
 async function openNotebook(): Promise<void> {
   const entry = await todaysEntry(new Date());
-  if (entry.fresh) await createFile(entry.path, { text: entry.text });
-  await openFile(entry.path);
+  if (entry.fresh) await vault.create(entry.path, { text: entry.text });
+  await workspace.openFile(entry.path);
 }
 
 /** A plain GET through NSH's fetch, for the modules that ask the network. */
@@ -120,31 +119,31 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 /** Asks NCBI for an accession and writes what comes back as a note. */
 async function fetchFromNcbi(): Promise<void> {
-  const accession = await prompt(t("remote.ncbiTitle"), {
+  const accession = await dialog.prompt(t("remote.ncbiTitle"), {
     placeholder: t("remote.ncbiPlaceholder"),
     confirmLabel: t("remote.fetch"),
   }) as string | null;
   if (!accession || !accession.trim()) return;
-  notify(t("remote.asking", { name: accession.trim() }));
+  toast.show(t("remote.asking", { name: accession.trim() }));
   const got = await fetchAccession(accession, httpGet);
-  if ("error" in got) { notify(t("import.failed", { message: got.error })); return; }
+  if ("error" in got) { toast.show(t("import.failed", { message: got.error })); return; }
   const read = readSequenceText(got.text, accession.trim());
-  if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
+  if ("error" in read) { toast.show(t("import.failed", { message: read.error })); return; }
   await saveImported(read, `NCBI ${accession.trim()}`);
 }
 
 /** Follows a link from Addgene's Sequences tab and writes the plasmid. */
 async function fetchFromAddgene(): Promise<void> {
-  const url = await prompt(t("remote.addgeneTitle"), {
+  const url = await dialog.prompt(t("remote.addgeneTitle"), {
     placeholder: t("remote.addgenePlaceholder"),
     confirmLabel: t("remote.fetch"),
   }) as string | null;
   if (!url || !url.trim()) return;
-  notify(t("remote.askingAddgene"));
+  toast.show(t("remote.askingAddgene"));
   const got = await fetchAddgene(url, httpGet);
-  if ("error" in got) { notify(t("import.failed", { message: got.error })); return; }
+  if ("error" in got) { toast.show(t("import.failed", { message: got.error })); return; }
   const read = readSequenceText(got.text, t("remote.addgeneName"));
-  if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
+  if ("error" in read) { toast.show(t("import.failed", { message: read.error })); return; }
   await saveImported(read, url.trim());
 }
 
@@ -166,21 +165,21 @@ function hitTable(hits: readonly Hit[]): string[] {
 async function blastNote(path: string | null): Promise<void> {
   const p = await plasmidOf(path);
   if (!p || !path) return;
-  if (!p.sequence) { notify(t("export.noSequence", { name: p.name })); return; }
-  const ok = await confirm(t("blast.confirmTitle", { name: p.name }), {
+  if (!p.sequence) { toast.show(t("export.noSequence", { name: p.name })); return; }
+  const ok = await dialog.confirm(t("blast.confirmTitle", { name: p.name }), {
     message: t("blast.confirmBody", { length: p.length }),
     confirmLabel: t("blast.confirmButton"),
   });
   if (!ok) return;
-  notify(t("blast.sent"));
+  toast.show(t("blast.sent"));
   const result = await blast(p.sequence, { get: httpGet, post: httpPost, sleep }, {
     program: "megablast",
-    onWait: (seconds) => setStatus(t("blast.waiting", { seconds }), { icon: "search" }),
+    onWait: (seconds) => statusBar.set(t("blast.waiting", { seconds }), { icon: "search" }),
   });
-  setStatus(null);
-  if ("error" in result) { notify(t("import.failed", { message: result.error })); return; }
-  if (!result.hits.length) { notify(t("blast.none", { name: p.name })); return; }
-  const file = await readFile(path) as { text?: string };
+  statusBar.set(null);
+  if ("error" in result) { toast.show(t("import.failed", { message: result.error })); return; }
+  if (!result.hits.length) { toast.show(t("blast.none", { name: p.name })); return; }
+  const file = await vault.read(path) as { text?: string };
   const lines = (file.text ?? "").split(/\r?\n/);
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   const text = [
@@ -193,9 +192,9 @@ async function blastNote(path: string | null): Promise<void> {
     ...hitTable(result.hits),
     "",
   ].join("\n");
-  await writeFile(path, { text });
+  await vault.write(path, { text });
   await log(t("blast.logged", { name: p.name, count: result.hits.length }), [path]);
-  notify(t("blast.wrote", { count: result.hits.length }));
+  toast.show(t("blast.wrote", { count: result.hits.length }));
 }
 
 
@@ -220,10 +219,10 @@ async function reloadCustom(): Promise<void> {
   const got = await loadCustom();
   api.changed();
   if (got.errors.length) {
-    notify(t("custom.trouble", { message: got.errors[0] }));
+    toast.show(t("custom.trouble", { message: got.errors[0] }));
     return;
   }
-  notify(t("custom.loaded", {
+  toast.show(t("custom.loaded", {
     enzymes: got.enzymes.length,
     features: got.features.length,
     colors: Object.keys(got.colors).length,
@@ -236,15 +235,15 @@ async function reloadCustom(): Promise<void> {
 async function writeBeside(path: string, base: string, ext: string, text: string): Promise<string> {
   const folder = path.split("/").slice(0, -1).join("/");
   const taken = new Set<string>();
-  for await (const row of eachFile({ where: { field: "folder", value: folder }, select: ["name"], limit: 2000 })) {
+  for await (const row of vault.eachFile({ where: { field: "folder", value: folder }, select: ["name"], limit: 2000 })) {
     if (row.name) taken.add(row.name.replace(new RegExp(`\\.${ext}$`), "").toLowerCase());
   }
   const name = freeName(base, taken);
   const out = `${folder ? `${folder}/` : ""}${name}.${ext}`;
   try {
-    await createFile(out, { text });
+    await vault.create(out, { text });
   } catch {
-    await writeFile(out, { text });
+    await vault.write(out, { text });
   }
   return out;
 }
@@ -253,7 +252,7 @@ async function writeBeside(path: string, base: string, ext: string, text: string
 async function exportSvg(path: string | null): Promise<void> {
   const p = await plasmidOf(path);
   if (!p || !path) return;
-  const kind = await pick(
+  const kind = await dialog.pick(
     [
       { id: "own", label: p.topology === "circular" ? t("svg.circular") : t("svg.linear") },
       { id: "other", label: p.topology === "circular" ? t("svg.linear") : t("svg.circular") },
@@ -268,14 +267,14 @@ async function exportSvg(path: string | null): Promise<void> {
   const size = svgSize(p, { kind: asked });
   const out = await writeBeside(path, `${p.name} map`, "svg", text);
   await log(t("svg.logged", { name: p.name }), [path, out]);
-  notify(t("svg.wrote", { name: out, width: size.width, height: size.height }));
+  toast.show(t("svg.wrote", { name: out, width: size.width, height: size.height }));
 }
 
 /** The open note's features, cut sites, fragments, primers or guides as a
  * CSV file beside it. */
 async function exportCsv(path: string | null): Promise<void> {
-  if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return; }
-  const file = await readFile(path) as { text?: string };
+  if (!path || !path.endsWith(".md")) { toast.show(t("export.noNote")); return; }
+  const file = await vault.read(path) as { text?: string };
   const text = file.text ?? "";
   const parsed = plasmidBlocks(text).map(parsePlasmid);
   const plasmids = parsed.flatMap((r) => (r.ok ? [r.plasmid] : []));
@@ -283,28 +282,28 @@ async function exportCsv(path: string | null): Promise<void> {
   const choices: { id: string; label: string; detail?: string }[] = [];
   if (plasmids.length) choices.push({ id: "features", label: t("csv.features"), detail: t("csv.featuresDetail", { count: plasmids[0].features.length }) });
   if (primers.length) choices.push({ id: "primers", label: t("csv.primers"), detail: t("csv.primersDetail", { count: primers.length }) });
-  if (!choices.length) { notify(t("csv.nothing")); return; }
-  const what = await pick(choices, { title: t("csv.pickTitle") });
+  if (!choices.length) { toast.show(t("csv.nothing")); return; }
+  const what = await dialog.pick(choices, { title: t("csv.pickTitle") });
   if (!what) return;
   const p = plasmids[0];
   const body = what === "features" ? featuresCsv(p) : primersCsv(primers.map((row) => ({ note: p?.name ?? "", row })));
   const out = await writeBeside(path, `${p?.name ?? "molbio"} ${what}`, "csv", body);
-  notify(t("csv.wrote", { name: out }));
+  toast.show(t("csv.wrote", { name: out }));
 }
 
 /** Starts a note from a template, the lab's own or one of MolBio's. */
 async function fromTemplate(): Promise<void> {
   const own: Template[] = [];
-  for await (const row of eachFile({ where: { field: "folder", value: TEMPLATES }, select: ["path", "basename"], limit: 200 })) {
+  for await (const row of vault.eachFile({ where: { field: "folder", value: TEMPLATES }, select: ["path", "basename"], limit: 200 })) {
     if (row.basename) own.push({ id: row.path, title: row.basename, body: "" });
   }
   const items = [
     ...own.map((x) => ({ id: x.id, label: x.title, detail: TEMPLATES })),
     ...BUILT_IN.map((x) => ({ id: `builtin:${x.id}`, label: t(`template.${x.id}`), detail: t("template.builtIn") })),
   ];
-  const chosen = await pick(items, { title: t("template.pickTitle") });
+  const chosen = await dialog.pick(items, { title: t("template.pickTitle") });
   if (!chosen) return;
-  const name = await prompt(t("template.nameTitle"), {
+  const name = await dialog.prompt(t("template.nameTitle"), {
     placeholder: t("template.namePlaceholder"),
     confirmLabel: t("template.create"),
   }) as string | null;
@@ -314,7 +313,7 @@ async function fromTemplate(): Promise<void> {
   if (chosen.startsWith("builtin:")) {
     body = BUILT_IN.find((x) => x.id === chosen.slice(8))?.body ?? "";
   } else {
-    body = ((await readFile(chosen)) as { text?: string }).text ?? "";
+    body = ((await vault.read(chosen)) as { text?: string }).text ?? "";
   }
   const when = new Date();
   const two = (x: number) => String(x).padStart(2, "0");
@@ -327,17 +326,17 @@ async function fromTemplate(): Promise<void> {
   const taken = await namesIn(folder);
   const free = freeName(name.trim(), taken);
   const out = `${folder ? `${folder}/` : ""}${free}.md`;
-  await createFile(out, { text });
-  await openFile(out);
+  await vault.create(out, { text });
+  await workspace.openFile(out);
   await log(t("template.logged", { name: free }), [out]);
-  notify(t("import.made", { name: out }));
+  toast.show(t("import.made", { name: out }));
 }
 
 /** Writes a fresh plate or freezer box as a note of its own. */
 async function newBox(): Promise<void> {
-  const name = await prompt(t("box.newTitle"), { placeholder: t("box.newPlaceholder"), confirmLabel: t("box.newConfirm") }) as string | null;
+  const name = await dialog.prompt(t("box.newTitle"), { placeholder: t("box.newPlaceholder"), confirmLabel: t("box.newConfirm") }) as string | null;
   if (!name || !name.trim()) return;
-  const format = await pick(
+  const format = await dialog.pick(
     [
       { id: "96", label: t("box.f96") },
       { id: "384", label: t("box.f384") },
@@ -371,8 +370,8 @@ async function newBox(): Promise<void> {
     "```",
     "",
   ].join("\n");
-  await createFile(path, { text });
-  await openFile(path);
+  await vault.create(path, { text });
+  await workspace.openFile(path);
   await log(t("box.logged", { name: free }), [path]);
 }
 
@@ -385,7 +384,7 @@ async function inventory(): Promise<{
   boxes: { path: string; name: string; plates: Plate[] }[];
 }> {
   const entries: Entry[] = [];
-  for await (const row of eachFile({
+  for await (const row of vault.eachFile({
     where: { field: "markdown", value: true },
     select: ["path", "basename", "folder", "tags", "frontmatter"],
     limit: 4000,
@@ -419,7 +418,7 @@ async function inventory(): Promise<{
   for (const entry of toRead) {
     let text: string;
     try {
-      text = ((await readFile(entry.path)) as { text?: string }).text ?? "";
+      text = ((await vault.read(entry.path)) as { text?: string }).text ?? "";
     } catch {
       continue;
     }
@@ -439,56 +438,56 @@ async function saveImported(records: Imported[], from?: string): Promise<void> {
     const name = freeName(r.plasmid.name, taken);
     taken.add(name.toLowerCase());
     const path = `${FOLDER}/${name}.md`;
-    await createFile(path, { text: plasmidNote({ ...r.plasmid, name }, { ...r, from }) });
+    await vault.create(path, { text: plasmidNote({ ...r.plasmid, name }, { ...r, from }) });
     made.push(path);
   }
   if (!made.length) return;
-  await openFile(made[0]);
+  await workspace.openFile(made[0]);
   await log(t("notebook.imported", { count: made.length, from: from ?? t("notebook.fromText") }), made);
-  notify(made.length === 1 ? t("import.made", { name: made[0] }) : t("import.madeMany", { count: made.length }));
+  toast.show(made.length === 1 ? t("import.made", { name: made[0] }) : t("import.madeMany", { count: made.length }));
 }
 
 async function importFromVault(): Promise<void> {
   const items: { id: string; label: string; detail?: string }[] = [];
-  for await (const row of eachFile({ select: ["path", "name", "ext", "folder"], limit: 5000 })) {
+  for await (const row of vault.eachFile({ select: ["path", "name", "ext", "folder"], limit: 5000 })) {
     if (row.ext && SEQUENCE_EXTS.includes(row.ext)) items.push({ id: row.path, label: row.name ?? row.path, detail: row.folder || undefined });
   }
-  if (!items.length) { notify(t("import.noFiles")); return; }
-  const path = await pick(items, { title: t("import.pickTitle"), placeholder: t("import.pickPlaceholder") });
+  if (!items.length) { toast.show(t("import.noFiles")); return; }
+  const path = await dialog.pick(items, { title: t("import.pickTitle"), placeholder: t("import.pickPlaceholder") });
   if (!path) return;
   const base = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
   // A SnapGene file is binary; everything else MolBio reads is text.
   if (/\.dna$/i.test(path)) {
-    const data = ((await readFile(path, "base64")) as { data?: string }).data ?? "";
+    const data = ((await vault.read(path, "base64")) as { data?: string }).data ?? "";
     const dna = parseDna(data, { name: base, gunzip: (bytes) => gunzipSync(bytes) as unknown as Uint8Array });
-    if ("error" in dna) { notify(t("import.failed", { message: dna.error })); return; }
-    if (dna.warnings.length) notify(t("import.warned", { message: dna.warnings[0] }));
+    if ("error" in dna) { toast.show(t("import.failed", { message: dna.error })); return; }
+    if (dna.warnings.length) toast.show(t("import.warned", { message: dna.warnings[0] }));
     await saveImported([{ plasmid: dna.plasmid, definition: dna.description }], path);
     return;
   }
-  const file = await readFile(path) as { text?: string };
+  const file = await vault.read(path) as { text?: string };
   const read = readSequenceText(file.text ?? "", base);
-  if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
+  if ("error" in read) { toast.show(t("import.failed", { message: read.error })); return; }
   await saveImported(read, path);
 }
 
 async function importFromText(): Promise<void> {
-  const text = await prompt(t("import.pasteTitle"), {
+  const text = await dialog.prompt(t("import.pasteTitle"), {
     placeholder: t("import.pastePlaceholder"),
     multiline: true,
     confirmLabel: t("import.pasteConfirm"),
   }) as string | null;
   if (!text || !text.trim()) return;
   const read = readSequenceText(text, t("import.pastedName"));
-  if ("error" in read) { notify(t("import.failed", { message: read.error })); return; }
+  if ("error" in read) { toast.show(t("import.failed", { message: read.error })); return; }
   await saveImported(read);
 }
 
 /** Looks the note's plasmid up in the feature library and writes what it
  * finds into the block, once the user has seen the list. */
 async function annotateNote(path: string | null): Promise<number> {
-  if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return 0; }
-  const file = await readFile(path) as { text?: string };
+  if (!path || !path.endsWith(".md")) { toast.show(t("export.noNote")); return 0; }
+  const file = await vault.read(path) as { text?: string };
   const text = file.text ?? "";
   const spans = plasmidBlockSpans(text);
   let added = 0;
@@ -503,7 +502,7 @@ async function annotateNote(path: string | null): Promise<number> {
     if (!fresh.length) continue;
     const list = fresh.slice(0, 12).map((f) => `${f.name} ${f.start.toLocaleString("en-US")}\u2013${f.end.toLocaleString("en-US")}`);
     if (fresh.length > list.length) list.push(t("annotate.more", { count: fresh.length - list.length }));
-    const ok = await confirm(t("annotate.title", { name: p.name, count: fresh.length }), {
+    const ok = await dialog.confirm(t("annotate.title", { name: p.name, count: fresh.length }), {
       message: list.join("\n"),
       confirmLabel: t("annotate.confirm"),
     });
@@ -511,17 +510,17 @@ async function annotateNote(path: string | null): Promise<number> {
     out = replaceBlock(out, span, addFeatures(span.body, fresh.map(({ partial: _partial, ...f }) => f)));
     added += fresh.length;
   }
-  if (!added) { notify(t("annotate.nothing")); return 0; }
-  await writeFile(path, { text: out });
+  if (!added) { toast.show(t("annotate.nothing")); return 0; }
+  await vault.write(path, { text: out });
   await log(t("notebook.annotated", { count: added }), [path]);
-  notify(t("annotate.added", { count: added }));
+  toast.show(t("annotate.added", { count: added }));
   return added;
 }
 
 /** Writes a primer pair into the note as a table under `## Primers`,
  * after any table already there. */
 async function savePrimers(path: string, target: string, pair: Pair): Promise<void> {
-  const file = await readFile(path) as { text?: string };
+  const file = await vault.read(path) as { text?: string };
   const text = file.text ?? "";
   const row = (kind: "F" | "R", p: Pair["forward"]) => [
     `${target} ${kind}`,
@@ -557,15 +556,15 @@ async function savePrimers(path: string, target: string, pair: Pair): Promise<vo
       "",
     ];
   }
-  await writeFile(path, { text: out.join("\n") });
+  await vault.write(path, { text: out.join("\n") });
   await log(t("notebook.primers", { name: target, forward: pair.forward.sequence, reverse: pair.reverse.sequence }), [path]);
-  notify(t("primers.saved", { name: target }));
+  toast.show(t("primers.saved", { name: target }));
 }
 
 /** Writes the guides found for a target into the note, as a table under
  * `## Guides`. */
 async function saveGuides(path: string, target: string, guides: readonly Guide[]): Promise<void> {
-  const file = await readFile(path) as { text?: string };
+  const file = await vault.read(path) as { text?: string };
   const lines = (file.text ?? "").split(/\r?\n/);
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   const rows = guides.map((g) => [
@@ -587,32 +586,32 @@ async function saveGuides(path: string, target: string, guides: readonly Guide[]
     ...rows.map((r) => `| ${r} |`),
     "",
   ].join("\n");
-  await writeFile(path, { text });
+  await vault.write(path, { text });
   await log(t("crispr.logged", { name: target, count: guides.length }), [path]);
-  notify(t("crispr.saved", { count: guides.length }));
+  toast.show(t("crispr.saved", { count: guides.length }));
 }
 
 /** Reads an .ab1 trace in the vault into a note: the read it called, and a
  * block that draws its chromatogram. */
 async function importTrace(): Promise<void> {
   const items: { id: string; label: string; detail?: string }[] = [];
-  for await (const row of eachFile({ select: ["path", "name", "ext", "folder"], limit: 5000 })) {
+  for await (const row of vault.eachFile({ select: ["path", "name", "ext", "folder"], limit: 5000 })) {
     if (row.ext && ["ab1", "abi", "fsa"].includes(row.ext)) {
       items.push({ id: row.path, label: row.name ?? row.path, detail: row.folder || undefined });
     }
   }
-  if (!items.length) { notify(t("trace.noTraces")); return; }
-  const path = await pick(items, { title: t("trace.pickTitle"), placeholder: t("import.pickPlaceholder") });
+  if (!items.length) { toast.show(t("trace.noTraces")); return; }
+  const path = await dialog.pick(items, { title: t("trace.pickTitle"), placeholder: t("import.pickPlaceholder") });
   if (!path) return;
   let data = "";
   try {
-    data = ((await readFile(path, "base64")) as { data?: string }).data ?? "";
+    data = ((await vault.read(path, "base64")) as { data?: string }).data ?? "";
   } catch {
-    notify(t("trace.noFile", { path }));
+    toast.show(t("trace.noFile", { path }));
     return;
   }
   const trace = parseAb1(data);
-  if ("error" in trace) { notify(t("import.failed", { message: trace.error })); return; }
+  if ("error" in trace) { toast.show(t("import.failed", { message: trace.error })); return; }
   const [from, to] = trace.quality.length ? goodRange(trace.quality) : [1, trace.bases.length];
   const base = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
   const taken = await namesIn(FOLDER);
@@ -654,10 +653,10 @@ async function importTrace(): Promise<void> {
     "```",
     "",
   ].filter((line, i, all) => !(line === "" && all[i - 1] === "")).join("\n");
-  await createFile(out, { text });
-  await openFile(out);
+  await vault.create(out, { text });
+  await workspace.openFile(out);
   await log(t("notebook.trace", { name, calls: trace.bases.length }), [out, path]);
-  notify(t("import.made", { name: out }));
+  toast.show(t("import.made", { name: out }));
 }
 
 /** Writes a molecule a cloning reaction made as a plasmid note of its own. */
@@ -672,33 +671,33 @@ async function saveProduct(name: string, sequence: string, circular: boolean): P
     features: [],
     sequence,
   };
-  await createFile(path, { text: plasmidNote(plasmid, { definition: t("clone.madeBy", { name }) }) });
-  await openFile(path);
+  await vault.create(path, { text: plasmidNote(plasmid, { definition: t("clone.madeBy", { name }) }) });
+  await workspace.openFile(path);
   await log(t("notebook.cloned", { name: free, length: sequence.length }), [path]);
-  notify(t("clone.saved", { name: free }));
+  toast.show(t("clone.saved", { name: free }));
   return path;
 }
 
 /** The plasmid of the note at `path`: its only one, or the one picked. */
 async function plasmidOf(path: string | null): Promise<Plasmid | null> {
-  if (!path || !path.endsWith(".md")) { notify(t("export.noNote")); return null; }
-  const file = await readFile(path) as { text?: string };
+  if (!path || !path.endsWith(".md")) { toast.show(t("export.noNote")); return null; }
+  const file = await vault.read(path) as { text?: string };
   const parsed = plasmidBlocks(file.text ?? "").map(parsePlasmid);
   const ok = parsed.flatMap((p) => (p.ok ? [p.plasmid] : []));
   if (!ok.length) {
     const bad = parsed.find((p) => !p.ok);
-    notify(bad && !bad.ok ? t("export.badBlock", { message: bad.errors[0] }) : t("export.noPlasmid"));
+    toast.show(bad && !bad.ok ? t("export.badBlock", { message: bad.errors[0] }) : t("export.noPlasmid"));
     return null;
   }
   if (ok.length === 1) return ok[0];
-  const id = await pick(ok.map((p, i) => ({ id: String(i), label: p.name, detail: `${p.length} bp` })), { title: t("export.pickTitle") });
+  const id = await dialog.pick(ok.map((p, i) => ({ id: String(i), label: p.name, detail: `${p.length} bp` })), { title: t("export.pickTitle") });
   return id == null ? null : ok[Number(id)];
 }
 
 async function exportAs(kind: "genbank" | "fasta", path: string | null): Promise<void> {
   const p = await plasmidOf(path);
   if (!p) return;
-  if (kind === "fasta" && !p.sequence) { notify(t("export.noSequence", { name: p.name })); return; }
+  if (kind === "fasta" && !p.sequence) { toast.show(t("export.noSequence", { name: p.name })); return; }
   const folder = (path ?? "").split("/").slice(0, -1).join("/");
   const ext = kind === "genbank" ? "gb" : "fasta";
   const taken = await namesIn(folder);
@@ -706,11 +705,11 @@ async function exportAs(kind: "genbank" | "fasta", path: string | null): Promise
   const out = `${folder ? `${folder}/` : ""}${name}.${ext}`;
   const text = kind === "genbank" ? writeGenBank(p) : writeFasta(p);
   try {
-    await createFile(out, { text });
+    await vault.create(out, { text });
   } catch {
-    await writeFile(out, { text });
+    await vault.write(out, { text });
   }
-  notify(t("export.wrote", { name: out }));
+  toast.show(t("export.wrote", { name: out }));
 }
 
 /** What the workbench asks for: the plasmids in the vault, and one of them
@@ -719,7 +718,7 @@ async function exportAs(kind: "genbank" | "fasta", path: string | null): Promise
  * a vault of many notes doesn't read them all. */
 async function listPlasmids(): Promise<{ path: string; name: string; length: number | null }[]> {
   const out: { path: string; name: string; length: number | null }[] = [];
-  for await (const row of eachFile({
+  for await (const row of vault.eachFile({
     where: { field: "markdown", value: true },
     select: ["path", "basename", "frontmatter"],
     limit: 4000,
@@ -738,7 +737,7 @@ async function listPlasmids(): Promise<{ path: string; name: string; length: num
 
 /** The plasmids in a note, parsed; `error` when one doesn't read. */
 async function readPlasmids(path: string): Promise<{ plasmids: Plasmid[]; error?: string }> {
-  const file = await readFile(path) as { text?: string };
+  const file = await vault.read(path) as { text?: string };
   const parsed = plasmidBlocks(file.text ?? "").map(parsePlasmid);
   const ok = parsed.flatMap((r) => (r.ok ? [r.plasmid] : []));
   const bad = parsed.find((r) => !r.ok);
@@ -770,7 +769,7 @@ async function findPlasmid(nameOrPath: string): Promise<{ plasmid: Plasmid; path
 export const api = serve({
   plasmids: () => listPlasmids(),
   read: (path: string) => readPlasmids(path),
-  open: (path: string) => openFile(path),
+  open: (path: string) => workspace.openFile(path),
   /** The workbench's Annotate button; how many features were written. */
   annotate: (path: string) => annotateNote(path),
   /** The workbench's Save button on a primer pair. */
@@ -793,7 +792,7 @@ export const api = serve({
   /** The workbench's CSV buttons for what it has worked out itself. */
   saveCsv: (args: { path: string; what: "sites" | "fragments" | "guides"; csv: string; name: string }) =>
     writeBeside(args.path, args.name, "csv", args.csv).then((out) => {
-      notify(t("csv.wrote", { name: out }));
+      toast.show(t("csv.wrote", { name: out }));
       return out;
     }),
   /** The library's New box button. */
@@ -806,7 +805,7 @@ export const api = serve({
 
 // The tools atomd's agent may call. They read the vault the way the panels
 // do, and the one that writes says so in the manifest, so the user is asked.
-agentTools(molbioTools({
+agent.provideTools(molbioTools({
   list: () => listPlasmids(),
   find: (nameOrPath: string) => findPlasmid(nameOrPath),
   annotate: (path: string) => annotateNote(path),
@@ -815,14 +814,14 @@ agentTools(molbioTools({
 // The workbench reads again when a note changes, and the lab's own tables
 // are read again when one of them is what changed.
 const OWN_NOTES = /(^|\/)(Enzymes|Features|Colours|Colors)\.md$/;
-onVaultChanged((batch) => {
+vault.onChanged((batch) => {
   api.changed();
   if (batch.all || batch.changes.some((c) => OWN_NOTES.test(c.path))) void loadCustom();
 });
 
 void loadCustom();
 
-onCommand((id, context) => {
+commands.onInvoked((id, context) => {
   const run = async () => {
     switch (id) {
       case "import-file": return importFromVault();
@@ -844,5 +843,5 @@ onCommand((id, context) => {
       case "library": return;
     }
   };
-  run().catch((e: unknown) => notify(t("failed", { message: e instanceof Error ? e.message : String(e) })));
+  run().catch((e: unknown) => toast.show(t("failed", { message: e instanceof Error ? e.message : String(e) })));
 });

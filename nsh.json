@@ -7,21 +7,21 @@
   "theme": "atomd/theme.json",
   "capabilities": {
     "host": [
-      "atomd.agent.hookReply",
-      "atomd.agent.toolUpdate",
+      "atomd.agent.hook",
+      "atomd.agent.updateTool",
+      "atomd.block.setState",
+      "atomd.dialog.confirm",
+      "atomd.dialog.pick",
+      "atomd.dialog.prompt",
       "atomd.panel.post",
-      "atomd.ui.confirm",
-      "atomd.ui.notify",
-      "atomd.ui.pick",
-      "atomd.ui.prompt",
-      "atomd.ui.setBlockState",
-      "atomd.ui.status",
+      "atomd.statusBar.set",
+      "atomd.toast.show",
       "atomd.vault.create",
-      "atomd.vault.files",
+      "atomd.vault.listTags",
+      "atomd.vault.queryFiles",
       "atomd.vault.read",
-      "atomd.vault.tags",
       "atomd.vault.write",
-      "atomd.workspace.open"
+      "atomd.workspace.openFile"
     ],
     "network": {
       "hosts": [

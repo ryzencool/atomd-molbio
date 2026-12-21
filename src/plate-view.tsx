@@ -2,7 +2,7 @@
 // A ```plate block: a plate, a rack or a freezer box drawn as a grid, with
 // what is in each well. Press a well to read it; press again to let go.
 import { Canvas, computed, signal, View, type CanvasRenderingContext2D } from "nsh";
-import { openFile, t } from "atomd";
+import { t, workspace } from "atomd";
 import { Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
 import { parsePlate, wellId, type Plate, type Well } from "./plate";
@@ -171,7 +171,7 @@ export function PlateView(props: BlockProps) {
             {well.link
               ? <View
                   class="px-1.5 rounded hover:bg-accent"
-                  onPress={() => void openFile(/\.[a-z]+$/i.test(well.link!) ? well.link! : `${well.link}.md`)}
+                  onPress={() => void workspace.openFile(/\.[a-z]+$/i.test(well.link!) ? well.link! : `${well.link}.md`)}
                 >
                   <Text size="sm" tone="muted" text={t("plate.open")} />
                 </View>

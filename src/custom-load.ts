@@ -1,7 +1,7 @@
 // Reading the lab's own tables out of the vault. Each of MolBio's three
 // runtimes — the background, a panel and the blocks in notes — keeps its
 // own copy of what was read, so each calls this for itself.
-import { readFile } from "atomd";
+import { vault } from "atomd";
 import { signal } from "nsh";
 import { ENZYMES_NOTE, FEATURES_NOTE, readColourNote, readEnzymeNote, readFeatureNote } from "./custom";
 import { registerEnzymes, type Enzyme } from "./enzymes";
@@ -23,7 +23,7 @@ export type Custom = {
 async function noteText(name: string): Promise<string | null> {
   for (const path of [`${name}.md`, `MolBio/${name}.md`]) {
     try {
-      const file = await readFile(path) as { text?: string };
+      const file = await vault.read(path) as { text?: string };
       if (typeof file.text === "string") return file.text;
     } catch {
       // Not there; try the next place.

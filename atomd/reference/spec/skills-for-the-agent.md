@@ -1,6 +1,6 @@
 # Skills for the agent
 
-A plugin may carry skills (API 1.65), as a pi package does: instructions
+A plugin may carry skills, as a pi package does: instructions
 atomd's agent reads when a task matches, in the [Agent Skills](https://agentskills.io)
 format. Name a folder of the plugin; each folder in it (at any depth up to
 four) holding a `SKILL.md` is one skill, the files beside it with it.

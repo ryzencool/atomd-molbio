@@ -1,7 +1,7 @@
 /** @jsxImportSource nsh */
 // A plugin's components part (`manifest.json` `components`): its code that
 // runs in atomd's own engine, where atomd places its components (a block in
-// a note or a table's view). Its entry's default export is
+// a Markdown file or a table's view). Its entry's default export is
 // `components({ components, hooks })` from `./components` (generated with
 // the plugin's id). A component is an NSH function component: it draws
 // with `nsh` and `atomd/panel`, and calls atomd with every helper of
@@ -20,15 +20,15 @@ export type BlockProps<I = Record<string, unknown>, S = Record<string, unknown>>
   key: string;
   /** The block's id in `contributes.blocks`. */
   block: string;
-  /** Where it is placed: in a note, or as a table's view. */
-  surface: "note" | "table";
-  /** The note or table it is in (vault path). */
+  /** Where it is placed: in a Markdown file, or as a table's view. */
+  surface: "markdown" | "table";
+  /** The Markdown file or table it is in (vault path). */
   path: string;
   /** Its bindings, resolved (`inputs` in its declaration). */
   inputs: I;
   /** Its state as last saved, or null. */
   state: S | null;
-  /** In a note: the fenced block's body. */
+  /** In a Markdown file: the fenced block's body. */
   source?: string;
   /** The row selected in the table showing it; null when none. */
   selected: () => TableRow | null;
@@ -86,6 +86,6 @@ function placed(kind: string, props: Record<string, unknown>): Record<string, un
     ...props,
     selected: () => selected(),
     changed: { on: "block", when: (data: { key?: string }) => data?.key === key },
-    save: (state: unknown) => host.call<null>("atomd.ui.setBlockState", { key, state }),
+    save: (state: unknown) => host.call<null>("atomd.block.setState", { key, state }),
   };
 }

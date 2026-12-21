@@ -3,7 +3,7 @@
 // the called bases over the peaks they came from. With `plasmid:` the read
 // is lined up against it and the bases that disagree are marked.
 import { Canvas, computed, signal, View, type CanvasRenderingContext2D } from "nsh";
-import { readFile, resource, queryFiles, t } from "atomd";
+import { resource, t, vault } from "atomd";
 import { Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
 import { goodRange, parseAb1, type Trace } from "./ab1";
@@ -143,10 +143,10 @@ function draw(cx: CanvasRenderingContext2D, m: Model, rows: { a: number; b: numb
 /** The plasmid a block names, when it names one. */
 async function templateOf(o: Options, notePath: string): Promise<string> {
   if (!o.plasmid) return "";
-  const read = async (path: string) => ((await readFile(path)) as { text?: string }).text ?? "";
+  const read = async (path: string) => ((await vault.read(path)) as { text?: string }).text ?? "";
   const paths = o.source === "." ? [notePath] : o.source ? [/\.[a-z]+$/i.test(o.source) ? o.source : `${o.source}.md`] : [notePath];
   if (!o.source) {
-    const found = await queryFiles({ where: { field: "basename", value: o.plasmid }, select: ["path"], limit: 2 }) as { rows: { path: string }[] };
+    const found = await vault.queryFiles({ where: { field: "basename", value: o.plasmid }, select: ["path"], limit: 2 }) as { rows: { path: string }[] };
     for (const row of found.rows) paths.push(row.path);
   }
   for (const path of paths) {
@@ -166,7 +166,7 @@ export function TraceView(props: BlockProps) {
   const loaded = resource(async (): Promise<{ model?: Model; error?: string }> => {
     let data: string;
     try {
-      const file = await readFile(o.file, "base64") as { data?: string };
+      const file = await vault.read(o.file, "base64") as { data?: string };
       data = file.data ?? "";
     } catch {
       return { error: t("trace.noFile", { path: o.file }) };

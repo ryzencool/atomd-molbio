@@ -4,7 +4,7 @@
 // press on a feature selects it; the line under the rows says what is
 // selected or under the pointer.
 import { Canvas, computed, effect, signal, untracked, View, type Accessor, type CanvasRenderingContext2D, type Signal } from "nsh";
-import { readFile, resource, queryFiles, t } from "atomd";
+import { resource, t, vault } from "atomd";
 import { Button, Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
 import { featureColor, lanes, type Feature, type Plasmid } from "./plasmid";
@@ -281,7 +281,7 @@ function drawRow(cx: CanvasRenderingContext2D, m: Model, g: RowGeom, sel: [numbe
 /** What the block shows: the plasmid found and read, or why not. */
 async function findPlasmid(o: SequenceOptions, notePath: string): Promise<{ plasmid: Plasmid } | { error: string }> {
   const read = async (path: string) => {
-    const file = await readFile(path) as { text?: string };
+    const file = await vault.read(path) as { text?: string };
     return file.text ?? "";
   };
   if (o.bases) {
@@ -304,7 +304,7 @@ async function findPlasmid(o: SequenceOptions, notePath: string): Promise<{ plas
     const here = plasmidIn(await read(notePath), o.plasmid, false);
     if (here) return here;
   } catch { /* the note is new: look elsewhere */ }
-  const res = await queryFiles({ where: { field: "basename", value: o.plasmid }, select: ["path"], limit: 2 }) as { rows: { path: string }[] };
+  const res = await vault.queryFiles({ where: { field: "basename", value: o.plasmid }, select: ["path"], limit: 2 }) as { rows: { path: string }[] };
   if (res.rows.length > 1) return { error: t("seq.ambiguous", { name: o.plasmid }) };
   if (res.rows.length === 1) {
     return plasmidIn(await read(res.rows[0].path), o.plasmid, true) ?? { error: t("seq.notIn", { name: o.plasmid, path: res.rows[0].path }) };

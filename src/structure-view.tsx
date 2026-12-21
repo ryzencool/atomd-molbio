@@ -4,7 +4,7 @@
 // to draw into, so this is a flat projection — near parts drawn heavier and
 // lighter than far ones, and the whole thing turns under the pointer.
 import { Canvas, computed, signal, View, type CanvasRenderingContext2D } from "nsh";
-import { readFile, resource, t } from "atomd";
+import { resource, t, vault } from "atomd";
 import { Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
 import { parsePdb, project, strands, summary, type Structure } from "./pdb";
@@ -110,7 +110,7 @@ export function StructureView(props: BlockProps) {
 
   const loaded = resource(async (): Promise<{ structure?: Structure; error?: string }> => {
     try {
-      const file = await readFile(o.file) as { text?: string };
+      const file = await vault.read(o.file) as { text?: string };
       const read = parsePdb(file.text ?? "");
       return "error" in read ? { error: read.error } : { structure: read };
     } catch {

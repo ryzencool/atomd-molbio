@@ -2,7 +2,7 @@
 // An ```alignment block: several sequences lined up, a row each, with the
 // bases that differ marked and the line they agree on underneath.
 import { Canvas, computed, signal, View, type CanvasRenderingContext2D } from "nsh";
-import { readFile, resource, queryFiles, t } from "atomd";
+import { resource, t, vault } from "atomd";
 import { Column, Row } from "atomd/panel";
 import type { BlockProps } from "../atomd/components";
 import { msa, type Msa } from "./align";
@@ -96,14 +96,14 @@ async function basesOf(s: Source, notePath: string): Promise<{ name: string; seq
     return seq.slice(from - 1, to);
   };
   if (s.bases) return { name: s.name, sequence: cutTo(s.bases) };
-  const read = async (path: string) => ((await readFile(path)) as { text?: string }).text ?? "";
+  const read = async (path: string) => ((await vault.read(path)) as { text?: string }).text ?? "";
   const name = s.plasmid ?? s.name;
   const paths: string[] = [];
   if (s.source === ".") paths.push(notePath);
   else if (s.source) paths.push(/\.[a-z]+$/i.test(s.source) ? s.source : `${s.source}.md`);
   else {
     paths.push(notePath);
-    const found = await queryFiles({ where: { field: "basename", value: name }, select: ["path"], limit: 2 }) as { rows: { path: string }[] };
+    const found = await vault.queryFiles({ where: { field: "basename", value: name }, select: ["path"], limit: 2 }) as { rows: { path: string }[] };
     for (const row of found.rows) paths.push(row.path);
   }
   for (const path of paths) {

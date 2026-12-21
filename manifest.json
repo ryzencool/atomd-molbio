@@ -7,8 +7,7 @@
   "author": "atomd",
   "repo": "ryzencool/atomd-molbio",
   "icon": "icon.svg",
-  "api": 1,
-  "minApi": "1.75",
+  "api": 2,
   "minAtomdVersion": "1.12.0",
   "components": {
     "source": "components.tsx",
@@ -442,9 +441,11 @@
   "grants": {
     "host": [
       "atomd.panel.post",
-      "atomd.vault.files",
-      "atomd.vault.tags",
-      "atomd.workspace.open"
+      "atomd.vault.queryFiles",
+      "atomd.vault.listTags",
+      "atomd.workspace.openFile",
+      "atomd.agent.hook",
+      "atomd.agent.updateTool"
     ],
     "network": {
       "hosts": [
