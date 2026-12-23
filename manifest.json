@@ -2,7 +2,7 @@
   "$schema": "./atomd/manifest.schema.json",
   "id": "molbio",
   "name": "MolBio",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "%plugin.description%",
   "author": "atomd",
   "repo": "ryzencool/atomd-molbio",
