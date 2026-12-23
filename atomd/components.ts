@@ -4,4 +4,4 @@
 import { componentsOf } from "./parts";
 export type { BlockProps } from "./parts";
 
-export const components = componentsOf("molbio", "2.1");
+export const components = componentsOf("molbio", "2.4");

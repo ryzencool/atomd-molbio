@@ -7,7 +7,7 @@
 // with `nsh` and `atomd/panel`, and calls atomd with every helper of
 // `atomd` (`queryTasks`, `rowsOf`, `setTask`…), as a panel does.
 // `atomd plugin sync` rewrites this file.
-import { cleanup, signal } from "nsh";
+import { cleanup, context, signal } from "nsh";
 import type { JSX } from "nsh/jsx-runtime";
 
 import type { TableRow } from "./api";
@@ -40,6 +40,26 @@ export type BlockProps<I = Record<string, unknown>, S = Record<string, unknown>>
   vault: string;
 };
 
+/** The host atomd's root binds to a place: the plugin's, and the live
+ * values of the place's window. */
+type PlaceHost = Host & { live(name: string): () => unknown };
+/** The place a component is drawn in: its window's live values, each
+ * asked for once while it is drawn (`./live`). Null outside a component. */
+export type PlaceLive = { live(name: string): () => unknown };
+export const Place = context<PlaceLive | null>(null);
+
+/** A place's live values over its host. */
+function placeLive(host: PlaceHost): PlaceLive {
+  const read = new Map<string, () => unknown>();
+  return {
+    live(name) {
+      let value = read.get(name);
+      if (!value) read.set(name, (value = host.live(name)));
+      return value;
+    },
+  };
+}
+
 /** What a components part exports by name. */
 export type Table = {
   components?: Record<string, (props: any) => JSX.Element>;
@@ -63,7 +83,12 @@ export function componentsOf(plugin: string, api: string) {
       drawn[name] = (kind, props) => {
         // Once per place: a spread of a call would be made again at each read.
         const given = placed(kind, props);
-        return <Component {...given} />;
+        const live = placeLive(props.host as PlaceHost);
+        return (
+          <Place.Provider value={live}>
+            <Component {...given} />
+          </Place.Provider>
+        );
       };
     }
     bindHost(await root.register(plugin, api, { components: drawn, hooks: table.hooks ?? {} }));
