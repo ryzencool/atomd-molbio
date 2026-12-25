@@ -1,5 +1,7 @@
 # MolBio for atomd
 
+[简体中文](README.zh-CN.md)
+
 A molecular biology workbench for atomd, ported from
 [obsidian-molbio](https://github.com/jvogan/obsidian-molbio) (MIT). Plasmids,
 sequences and experiments stay plain Markdown in your vault.
